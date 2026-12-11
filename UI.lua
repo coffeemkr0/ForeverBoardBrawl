@@ -7,7 +7,7 @@ local frame
 local shopButtons = {}
 local boardButtons = {}
 local infoText, logText
-local powerButton, heroButton
+local powerButton, heroButton, freezeButton
 local targeting = false
 
 local function unitLabel(u)
@@ -49,7 +49,9 @@ function FBB.Refresh()
 
   infoText:SetText("Round " .. s.round .. "   Health " .. s.health .. "   Gold " .. s.gold ..
     "   W/L " .. s.wins .. "/" .. s.losses .. (s.over and "   GAME OVER" or "") ..
-    (FBB.BossForRound(s.round) and "   |cffff8800BOSS ROUND|r" or ""))
+    (FBB.BossForRound(s.round) and "   |cffff8800BOSS ROUND|r" or "") ..
+    ((FBB_Save and FBB_Save.bestRound) and ("   Best: " .. FBB_Save.bestRound) or ""))
+  freezeButton:SetText(s.frozen and "|cff66ccffFrozen|r" or "Freeze")
 
   local h = FBB.HEROES[s.hero]
   heroButton:SetText(h.name)
@@ -182,6 +184,23 @@ local function build()
   close:SetPoint("LEFT", new, "RIGHT", 8, 0)
   close:SetText("Close")
   close:SetScript("OnClick", function() frame:Hide() end)
+
+  freezeButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  freezeButton:SetWidth(70) freezeButton:SetHeight(24)
+  freezeButton:SetPoint("LEFT", close, "RIGHT", 8, 0)
+  freezeButton:SetText("Freeze")
+  freezeButton:SetScript("OnClick", function()
+    if not FBB.state then return end
+    FBB.ToggleFreeze()
+    FBB.Refresh()
+  end)
+  freezeButton:SetScript("OnEnter", function()
+    GameTooltip:SetOwner(freezeButton, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Freeze")
+    GameTooltip:AddLine("Keep this shop for next round instead of rerolling it.", 1, 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  freezeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
   heroButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   heroButton:SetWidth(150) heroButton:SetHeight(24)

@@ -7,7 +7,7 @@ local function say(msg)
 end
 
 local function help()
-  say("Commands: /fbb (toggle window), /fbb new, /fbb roll, /fbb buy <n>, /fbb sell <n>, /fbb fight, /fbb hero [n], /fbb power [n]")
+  say("Commands: /fbb (toggle window), /fbb new, /fbb roll, /fbb buy <n>, /fbb sell <n>, /fbb fight, /fbb hero [n], /fbb power [n], /fbb freeze, /fbb stats")
 end
 
 SLASH_FBB1 = "/fbb"
@@ -48,6 +48,16 @@ SlashCmdList["FBB"] = function(msg)
         local h = FBB.HEROES[i]
         say(i .. ". " .. h.name .. " - " .. h.power .. " (" .. h.cost .. "g): " .. h.desc)
       end
+    end
+  elseif cmd == "freeze" then
+    local ok, err = FBB.ToggleFreeze()
+    if not ok then say(err) else say(FBB.state.frozen and "Shop frozen for next round." or "Shop unfrozen.") end
+  elseif cmd == "stats" then
+    local v = FBB_Save
+    if not v or not v.games then
+      say("No finished games yet.")
+    else
+      say("Games: " .. v.games .. "   Round wins: " .. (v.wins or 0) .. "   Best round: " .. (v.bestRound or 0) .. " (" .. (v.bestHero or "?") .. ")")
     end
   elseif cmd == "power" then
     local ok, err = FBB.UsePower(n)

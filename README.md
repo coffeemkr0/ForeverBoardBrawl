@@ -19,16 +19,18 @@ Copy this folder into `Interface/AddOns/` as `ForeverBoardBrawl`, then restart t
 | `/fbb sell <n>` | Sell board slot n (+1g) |
 | `/fbb fight` | Fight this round's opponent |
 | `/fbb hero [n]` | List heroes, or switch to hero n (restarts the game) |
+| `/fbb freeze` | Keep this shop for next round instead of rerolling it |
+| `/fbb stats` | Show your saved lifetime stats |
 | `/fbb power [n]` | Use your hero power (n = board slot, for powers that target) |
 
 In the window: click a shop unit to buy it, click a board unit to sell it, shift-click a board unit to move it left. Leftmost units attack first.
 
-## Rules (v0.6)
+## Rules (v0.7)
 
 - 30 health, 7 board slots, 4 shop slots.
 - Same-trait synergy: 2 units of a trait get +1/+1, 4 get +2/+2.
 - Losing a round costs health equal to the round tier plus the enemy survivors.
-- Shop tier unlocks every 3 rounds, up to tier 4 at round 10. 38 units across 8 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin, Undead).
+- Shop tier unlocks every 3 rounds, up to tier 4 at round 10 and tier 5 at round 13. 45 units across 8 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin, Undead).
 - Triples: three plain copies of a unit merge into one golden unit (double base stats plus all buffs). You can buy a third copy even with a full board.
 - Keywords (hover a unit for details, tags show on the card as T, S, W, P, R, SoC, BC, DR):
   - **Taunt (T):** enemies must attack taunt units first.
@@ -47,6 +49,12 @@ In the window: click a shop unit to buy it, click a board unit to sell it, shift
   - Venomancer Sssira, Venom Coat (2g): a board unit gains Poisonous
   - Stormcaller Rotok, Windwalk (2g): a board unit gains Windfury
   - Shieldmaiden Brann, Fortify (1g): a board unit gains Taunt
+  - Necromancer Vael, Raise Dead (2g): a board unit gains Reborn
+  - Smuggler Pip, Blood Money (free): lose 3 health, gain 3 gold
+
+## Saved stats
+
+Games played, round wins and your best round are saved between sessions in the `FBB_Save` saved variable. The window shows your best round, and `/fbb stats` prints everything.
 
 ## Layout
 

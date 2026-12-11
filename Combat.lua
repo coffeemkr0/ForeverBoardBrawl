@@ -184,7 +184,10 @@ function FBB.PlayRound()
     s.health = s.health - dmg
     s.losses = s.losses + 1
     result.damage = dmg
-    if s.health <= 0 then s.over = true end
+    if s.health <= 0 then
+      s.over = true
+      FBB.RecordGame()
+    end
   elseif result.winner == "player" then
     s.wins = s.wins + 1
   end

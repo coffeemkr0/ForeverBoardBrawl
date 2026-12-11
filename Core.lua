@@ -55,6 +55,17 @@ FBB.UNITS = {
   { name = "Defias Bombardier", atk = 2, hp = 2, tier = 2, trait = "Defias", soc = { dmg = 2 } },
   { name = "Scourge Necromancer", atk = 3, hp = 3, tier = 3, trait = "Undead", soc = { dmg = 2 } },
   { name = "Fel Cannon",        atk = 3, hp = 3, tier = 3, trait = "Construct", soc = { dmg = 3 } },
+  -- Tier 5 (unlocks at round 13)
+  { name = "Gnoll Warlord",     atk = 8, hp = 9, tier = 5, trait = "Gnoll", taunt = true,
+    dr = { kind = "buff", atk = 2, hp = 2 } },
+  { name = "Kel'Thuzad's Revenant", atk = 6, hp = 6, tier = 5, trait = "Undead", reborn = true, soc = { dmg = 3 } },
+  { name = "Murloc King Mrgl",  atk = 6, hp = 8, tier = 5, trait = "Murloc", windfury = true,
+    dr = { kind = "summon", name = "Murloc Warrior", atk = 4, hp = 4 } },
+  { name = "Devilsaur",         atk = 9, hp = 7, tier = 5, trait = "Beast", windfury = true },
+  { name = "Defias Overlord",   atk = 7, hp = 7, tier = 5, trait = "Defias", taunt = true, shield = true },
+  { name = "Trade Prince",      atk = 4, hp = 8, tier = 5, trait = "Goblin", shield = true,
+    bc = { kind = "gold", amount = 3 } },
+  { name = "Annihilator",       atk = 7, hp = 9, tier = 5, trait = "Construct", taunt = true, soc = { dmg = 5 } },
   -- Tier 4 (unlocks at round 10)
   { name = "Death Knight Champion", atk = 5, hp = 5, tier = 4, trait = "Undead", reborn = true, windfury = true },
   { name = "Molten Colossus",   atk = 4, hp = 8, tier = 4, trait = "Construct", taunt = true, soc = { dmg = 4 } },
@@ -151,6 +162,10 @@ FBB.HEROES = {
     desc = "Give a board unit Windfury." },
   { name = "Shieldmaiden Brann", power = "Fortify", cost = 1, needsTarget = true,
     desc = "Give a board unit Taunt." },
+  { name = "Necromancer Vael", power = "Raise Dead", cost = 2, needsTarget = true,
+    desc = "Give a board unit Reborn." },
+  { name = "Smuggler Pip", power = "Blood Money", cost = 0, needsTarget = false,
+    desc = "Lose 3 health, gain 3 gold." },
 }
 
 function FBB.NewGame(heroIdx)
@@ -161,6 +176,7 @@ function FBB.NewGame(heroIdx)
     hero = heroIdx,
     powerUsed = false,
     haggle = false,
+    frozen = false,
     round = 1,
     health = FBB.START_HEALTH,
     gold = FBB.BASE_GOLD,
@@ -177,7 +193,7 @@ end
 
 function FBB.MaxTierForRound(round)
   local t = 1 + math.floor((round - 1) / 3)
-  if t > 4 then t = 4 end
+  if t > 5 then t = 5 end
   return t
 end
 
@@ -384,7 +400,34 @@ function FBB.NextRound()
   local income = FBB.BASE_GOLD + math.floor(s.round / 2)
   if income > FBB.MAX_GOLD then income = FBB.MAX_GOLD end
   s.gold = income
-  FBB.RollShop(true)
+  if s.frozen then
+    s.frozen = false  -- keep this round's shop once
+  else
+    FBB.RollShop(true)
+  end
+end
+
+-- Freeze keeps the current shop for next round instead of rerolling it. Free.
+function FBB.ToggleFreeze()
+  local s = FBB.state
+  if s.over then return false, "The game is over." end
+  s.frozen = not s.frozen
+  return true
+end
+
+-- Lifetime stats saved between sessions (FBB_Save is a SavedVariable).
+function FBB.RecordGame()
+  local s = FBB.state
+  if s.recorded then return end
+  s.recorded = true
+  FBB_Save = FBB_Save or {}
+  local v = FBB_Save
+  v.games = (v.games or 0) + 1
+  v.wins = (v.wins or 0) + s.wins
+  if s.round > (v.bestRound or 0) then
+    v.bestRound = s.round
+    v.bestHero = FBB.HEROES[s.hero].name
+  end
 end
 
 -- Hero powers ------------------------------------------------------------
@@ -418,9 +461,15 @@ function FBB.UsePower(target)
       u.windfury = true
     elseif h.power == "Fortify" then
       u.taunt = true
+    elseif h.power == "Raise Dead" then
+      u.reborn = true
     end
   elseif h.power == "Haggle" then
     s.haggle = true
+  elseif h.power == "Blood Money" then
+    if s.health <= 3 then return false, "Too wounded for Blood Money." end
+    s.health = s.health - 3
+    s.gold = s.gold + 3
   end
 
   s.gold = s.gold - h.cost
