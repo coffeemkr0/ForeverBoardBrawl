@@ -679,7 +679,7 @@ end
 ---------------------------------------------------------------------------
 local function doBuy(i)
   local ok, err, golden, bcMsg = FBB.Buy(i)
-  if not ok then FBB.Notify(err, true) end
+  if not ok then FBB.Notify(err, true) elseif FBB.PlaySfx then FBB.PlaySfx(golden and "win" or "coin") end
   if bcMsg then FBB.Notify(bcMsg) end
   if golden then
     FBB.Notify("Triple! " .. golden.name .. " is now golden.")
@@ -699,6 +699,7 @@ local function doBoardClick(i, button)
   end
   if button == "RightButton" then
     FBB.Sell(i)
+    if FBB.PlaySfx then FBB.PlaySfx("coin") end
   elseif IsShiftKeyDown() then
     if i > 1 then FBB.Move(i, i - 1) end
   elseif IsControlKeyDown() then
@@ -735,6 +736,7 @@ end
 local function startBattle(result, lines) end  -- defined after the arena is built
 
 function FBB.DoFight()
+  if FBB.PlaySfx then FBB.PlaySfx("start") end
   if not FBB.state then return end
   if playback then return end
   targeting = false
@@ -1053,10 +1055,115 @@ local function arenaCard(row, i)
   return row == "p" and arena.p[i] or arena.e[i]
 end
 
-local function floatText(card, text, color)
+---------------------------------------------------------------------------
+-- Sound. Uses stock client sounds by SOUNDKIT name (numeric fallbacks); a missing id is simply silent.
+-- Tune the table to taste, or turn it off with /fbb sound off.
+---------------------------------------------------------------------------
+local SFX = {
+  swing   = { "IG_CHARACTER_INFO_TAB", 841 },
+  hit     = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 },
+  crit    = { "IG_ABILITY_ICON_DROP", 1 },
+  shield  = { "IG_BACKPACK_COIN_SELECT", 1 },
+  death   = { "IG_MAINMENU_CLOSE", 851 },
+  summon  = { "IG_MAINMENU_OPEN", 850 },
+  win     = { "IG_QUEST_LIST_COMPLETE", 878 },
+  lose    = { "RAID_WARNING", 8959 },
+  coin    = { "LOOT_WINDOW_COIN_SOUND", 120 },
+  click   = { "IG_CHARACTER_INFO_TAB", 841 },
+  start   = { "READY_CHECK", 8960 },
+}
+local lastSfx = 0
+local function sfx(kind)
+  if FBB_Save and FBB_Save.sound == false then return end
+  local e = SFX[kind]
+  if not e or not PlaySound then return end
+  local now = GetTime and GetTime() or 0
+  if kind ~= "win" and kind ~= "lose" and now - lastSfx < 0.06 then return end
+  lastSfx = now
+  local id = (SOUNDKIT and SOUNDKIT[e[1]]) or e[2]
+  pcall(PlaySound, id, "SFX")
+end
+FBB.PlaySfx = sfx
+
+---------------------------------------------------------------------------
+-- Card animation: each arena card can carry one pending effect list (c.fx) that OnUpdate advances.
+-- Offsets are applied by re-anchoring the card from its stored home position (c.bx, c.by).
+---------------------------------------------------------------------------
+local FLOAT_TIME = 0.9
+local function addFx(card, kind, dur, a, b, delay)
+  card.fx = card.fx or {}
+  card.fx[#card.fx + 1] = { kind = kind, t = -(delay or 0), dur = dur, a = a, b = b }
+end
+
+local function placeCard(c, dx, dy)
+  c:ClearAllPoints()
+  c:SetPoint("TOPLEFT", arena.root, "TOPLEFT", c.bx + dx, c.by + dy)
+end
+
+local function stepFx(c, dt)
+  local fx = c.fx
+  if not fx or #fx == 0 then return end
+  local dx, dy, scale = 0, 0, 1
+  local i = 1
+  while i <= #fx do
+    local f = fx[i]
+    f.t = f.t + dt
+    if f.t >= f.dur then
+      table.remove(fx, i)
+    else
+      if f.t > 0 then
+        local p = f.t / f.dur
+        if f.kind == "lunge" then
+          -- out fast, back slower; f.a, f.b = vector toward the target
+          local k = (p < 0.4) and (p / 0.4) or (1 - (p - 0.4) / 0.6)
+          k = k * k * (3 - 2 * k)
+          dx, dy = dx + f.a * k, dy + f.b * k
+        elseif f.kind == "shake" then
+          local k = (1 - p)
+          dx = dx + math.sin(p * 40) * 6 * k
+          dy = dy + math.cos(p * 33) * 2 * k
+        elseif f.kind == "pop" then
+          scale = scale * (0.55 + 0.45 * (1 - (1 - p) * (1 - p)) + 0.12 * math.sin(p * math.pi))
+        end
+      end
+      i = i + 1
+    end
+  end
+  placeCard(c, dx, dy)
+  c:SetScale(scale)
+end
+
+local function clearFx(c)
+  c.fx = nil
+  if c.bx then placeCard(c, 0, 0) end
+  c:SetScale(1)
+  c:SetFrameLevel(c.baseLevel or 1)
+end
+
+local function floatText(card, text, color, big)
   card.float:SetText(text)
   card.float:SetTextColor(color[1], color[2], color[3])
-  card.floatT = 0.9
+  card.float:SetAlpha(1)
+  card.floatT = FLOAT_TIME
+  card.floatBig = big
+end
+
+-- A fading, rising copy of a unit that just died, drawn over its old slot.
+local function spawnGhost(unit, srcCard)
+  for _, g in ipairs(arena.ghost) do
+    if not g.active then
+      g.active = true
+      g.t = 0
+      g.x, g.y = srcCard.bx, srcCard.by
+      setCard(g, unit, nil, false, true)
+      g:SetFrameLevel((srcCard.baseLevel or 1) + 3)
+      g:SetAlpha(1)
+      g:ClearAllPoints()
+      g:SetPoint("TOPLEFT", arena.root, "TOPLEFT", g.x, g.y)
+      g:Show()
+      return
+    end
+  end
 end
 
 local function showFrame(fr, prev)
@@ -1066,13 +1173,52 @@ local function showFrame(fr, prev)
       for i = 1, #side do before[side[i].uid] = side[i] end
     end
   end
+  -- who died / appeared since the last frame
+  local now = {}
+  for _, side in ipairs({ fr.p, fr.e }) do
+    for i = 1, #side do now[side[i].uid] = true end
+  end
+  if prev then
+    for _, row in ipairs({ "e", "p" }) do
+      local old = prev[row]
+      for i = 1, #old do
+        if not now[old[i].uid] then
+          spawnGhost(old[i], arenaCard(row, i))
+          sfx("death")
+        end
+      end
+    end
+  end
+  -- attacker lunges toward its target
+  local atkCard, defCard
+  for _, row in ipairs({ "e", "p" }) do
+    for i = 1, #fr[row] do
+      local uid = fr[row][i].uid
+      if uid == fr.atkUid then atkCard = arenaCard(row, i) end
+      if uid == fr.defUid then defCard = arenaCard(row, i) end
+    end
+  end
+  if prev and atkCard and defCard and atkCard ~= defCard then
+    clearFx(atkCard)
+    addFx(atkCard, "lunge", 0.32, (defCard.bx - atkCard.bx) * 0.5, (defCard.by - atkCard.by) * 0.55)
+    atkCard:SetFrameLevel((atkCard.baseLevel or 1) + 6)
+    sfx("swing")
+  end
   for _, row in ipairs({ "e", "p" }) do
     local units = fr[row]
     for i = 1, FBB.MAX_BOARD do
       local c = arenaCard(row, i)
       local u = units[i]
+      -- a card that changes occupant must not keep the previous unit's motion
+      if c.unit ~= u then
+        if not (u and c.unit and u.uid == c.unit.uid) then clearFx(c) end
+      end
       setCard(c, u, nil, false, true)
       if u then
+        if prev and not before[u.uid] then
+          addFx(c, "pop", 0.3)
+          sfx("summon")
+        end
         if u.uid == fr.atkUid then
           c.glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
           c.glow:Show()
@@ -1082,8 +1228,13 @@ local function showFrame(fr, prev)
         end
         local old = before[u.uid]
         if old then
-          if u.hp < old.hp then floatText(c, "-" .. (old.hp - u.hp), C.danger)
-          elseif old.shield and not u.shield then floatText(c, "shield", C.gold)
+          if u.hp < old.hp then
+            local dmg = old.hp - u.hp
+            floatText(c, "-" .. dmg, C.danger, dmg >= 6)
+            addFx(c, "shake", 0.28, nil, nil, 0.12)
+            startFlash(c)
+            sfx(dmg >= 6 and "crit" or "hit")
+          elseif old.shield and not u.shield then floatText(c, "shield", C.gold); sfx("shield"); addFx(c, "shake", 0.18, nil, nil, 0.12)
           elseif u.hp > old.hp then floatText(c, "+" .. (u.hp - old.hp), C.good)
           elseif u.atk > old.atk then floatText(c, "+" .. (u.atk - old.atk) .. " atk", C.good) end
         end
@@ -1112,6 +1263,9 @@ local function finishPlayback()
   local last = pb.frames[#pb.frames]
   showFrame(last, nil)
   arena.note:SetText("")
+  arena.resultT = 0
+  arena.result:SetAlpha(0)
+  sfx(r.winner == "player" and "win" or (r.winner == "enemy" and "lose" or "click"))
   if r.winner == "player" then
     arena.result:SetText("VICTORY")
     arena.result:SetTextColor(C.good[1], C.good[2], C.good[3])
@@ -1144,10 +1298,13 @@ startBattle = function(result, lines)
     for i = 1, FBB.MAX_BOARD do
       local c = arenaCard(row, i)
       c.unit = nil
+      clearFx(c)
       c.float:SetText("")
       c.floatT = 0
     end
   end
+  for _, g in ipairs(arena.ghost) do g.active = false; g:Hide() end
+  sfx("start")
   arena.root:Show()
 end
 
@@ -1173,6 +1330,17 @@ buildArena = function()
     local x = x0 + (i - 1) * (CARD_W + GAP)
     arena.e[i] = newCard(root, x, -26, "board", function() end)
     arena.p[i] = newCard(root, x, -372, "board", function() end)
+    arena.e[i].bx, arena.e[i].by = x, -26
+    arena.p[i].bx, arena.p[i].by = x, -372
+    arena.e[i].baseLevel = arena.e[i]:GetFrameLevel()
+    arena.p[i].baseLevel = arena.p[i]:GetFrameLevel()
+  end
+  arena.ghost = {}
+  for g = 1, 6 do
+    local gc = newCard(root, 0, 0, "board", function() end)
+    gc:EnableMouse(false)
+    gc:Hide()
+    arena.ghost[g] = gc
   end
 
   -- middle band: current action, result, controls, progress
@@ -1226,19 +1394,46 @@ buildArena = function()
   arena.bar:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
 
   root:SetScript("OnUpdate", function(_, elapsed)
-    -- floating numbers fade out
+    local sp = (playback and not playback.done) and playback.speed or 1
+    local dt = elapsed * sp
+    -- floating numbers rise and fade out; card motion effects advance
     for _, row in ipairs({ "e", "p" }) do
       for i = 1, FBB.MAX_BOARD do
         local c = arenaCard(row, i)
         if c.floatT > 0 then
-          c.floatT = c.floatT - elapsed
+          c.floatT = c.floatT - dt
           if c.floatT <= 0 then
             c.float:SetText("")
+            c.float:ClearAllPoints()
+            c.float:SetPoint("CENTER", c, "CENTER", 0, 12)
           else
-            c.float:SetAlpha(math.min(1, c.floatT / 0.4))
+            local p = 1 - c.floatT / FLOAT_TIME
+            c.float:SetAlpha(math.min(1, c.floatT / 0.35))
+            c.float:ClearAllPoints()
+            c.float:SetPoint("CENTER", c, "CENTER", 0, 12 + p * 26)
           end
         end
+        stepFx(c, dt)
       end
+    end
+    for _, g in ipairs(arena.ghost) do
+      if g.active then
+        g.t = g.t + dt
+        local p = g.t / 0.55
+        if p >= 1 then
+          g.active = false
+          g:Hide()
+        else
+          g:SetAlpha(1 - p)
+          g:SetScale(1 - 0.18 * p)
+          g:ClearAllPoints()
+          g:SetPoint("TOPLEFT", arena.root, "TOPLEFT", g.x, g.y - p * 14)
+        end
+      end
+    end
+    if arena.resultT and arena.resultT < 0.5 then
+      arena.resultT = arena.resultT + elapsed
+      arena.result:SetAlpha(math.min(1, arena.resultT / 0.4))
     end
     local pb = playback
     if not pb or pb.done then return end
