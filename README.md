@@ -1,12 +1,14 @@
 # Forever Board Brawl
 
+[![Latest release](https://img.shields.io/github/v/release/coffeemkr0/ForeverBoardBrawl?label=latest%20release&sort=semver&cacheSeconds=300)](https://github.com/coffeemkr0/ForeverBoardBrawl/releases/latest)
+
 An in-game auto battler minigame addon for WoW Forever, inspired by Hearthstone Battlegrounds and Teamfight Tactics.
 
 Spend gold in the shop, arrange your board, then watch it brawl an AI opponent. Lose all your health and the run is over.
 
 ## Install
 
-Copy this folder into `Interface/AddOns/` as `ForeverBoardBrawl`, then restart the game or `/reload`.
+Download the latest **ForeverBoardBrawl-x.y.z.zip** from the [latest release](https://github.com/coffeemkr0/ForeverBoardBrawl/releases/latest) and unzip it. Copy the whole `ForeverBoardBrawl` folder into `Interface/AddOns/` (the folder name must be exactly `ForeverBoardBrawl`, with `ForeverBoardBrawl.toc` directly inside it). Restart the game: new art and sound files only load on a full restart, not on `/reload`.
 
 ## Play
 
@@ -97,3 +99,13 @@ Buying and selling use the built-in gold sound. The effects (swing, hit, crit, s
 ## Ideas
 
 More keywords (reborn, start-of-combat), PvP between players via addon messages, saved high scores.
+
+## Development
+
+```bash
+pip install lupa pillow
+python tests/run_tests.py     # logic, UI smoke and package checks (Lua 5.1, like the game client)
+scripts/package.sh            # builds dist/ForeverBoardBrawl-<version>.zip
+```
+
+**Releasing:** bump `## Version:` in `ForeverBoardBrawl.toc`, add a `## <version>` section to `CHANGELOG.md`, and push to `main`. The *Auto release* workflow runs the tests, builds `ForeverBoardBrawl-<version>.zip`, creates the `v<version>` tag and publishes the release with that changelog section as the notes. It only acts when the version line changes, and never touches an existing tag. To publish the current version by hand: Actions > *Auto release* > *Run workflow*. (Pushing a `v*` tag yourself also works: the *Release* workflow attaches the zip.)

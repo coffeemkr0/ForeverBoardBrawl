@@ -1,0 +1,16 @@
+# Changelog
+
+## 1.0.0
+First release. An auto battler for the WoW Forever client, inspired by Hearthstone Battlegrounds and TFT.
+
+- **The game:** recruit from a shop, arrange a 7-slot board and watch it fight an AI warband. Win rounds to hold your health; boss rounds every 5th round. Shop tiers 1 to 5 unlock as rounds pass, gold carries the economy, and you can freeze the shop.
+- **45 units and 6 tokens** across 8 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin, Undead). Two of a trait gives +1/+1 to that trait, four gives +2/+2.
+- **Keywords:** Taunt, Divine Shield, Windfury, Poison, Reborn, Start of Combat, Battlecry and Deathrattle.
+- **Triples:** three copies of a unit merge into a golden one with doubled stats.
+- **8 heroes** with a once-per-round power (Rally, Overclock, Haggle, Venom Coat, Windwalk, Fortify, Raise Dead, Blood Money).
+- **A designed window:** flat dark style, tier-coloured cards, keyword chips, a synergy panel, a combat log and a game-over screen. Window scale is adjustable (`/fbb scale`).
+- **Portraits for every unit, token and hero**, drawn by `scripts/make_art.py` into one texture atlas, with tier glows and sparkles on the strongest units.
+- **A battle replay:** the two fighters are tagged ATTACKER and TARGET while the rest dim, attackers lunge, hit units shake and flash, damage numbers float up, fallen units fade away, and a caption says what happened (damage, deaths, shields, deathrattles) with a short history. Skip and Speed x1/x2/x4 buttons; `/fbb anim off` turns the replay off.
+- **Sound:** original effects made by `scripts/make_sounds.py`, with the game's own gold sound for buying and selling. `/fbb sound off` mutes it.
+- **Saved stats:** games played, round wins and best round, shown in the window and with `/fbb stats`.
+- Slash commands: `/fbb` (or `/boardbrawl`) toggles the window; `/fbb help` lists the rest.

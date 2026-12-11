@@ -1,0 +1,45 @@
+"""UI smoke test: builds the window against a fake WoW widget API, plays a full battle replay, checks
+that nothing errors, no text overflows, every card returns to its home position and sounds are requested."""
+import os, sys, tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mock_wow as m
+
+lua = m.lua
+tmp = tempfile.mkdtemp()
+
+
+def tick(dt):
+    lua.execute("for _, n in ipairs(DUMP_NODES()) do local f = n._scripts.OnUpdate; if f then f(n, %s) end end" % dt)
+
+
+def check(label):
+    nodes, L, probs, org = m.render(os.path.join(tmp, label + ".png"))
+    assert not probs, "%s: text problems %s" % (label, probs[:5])
+    return nodes, L, org
+
+
+lua.execute('''
+math.randomseed(12)
+FBB.NewGame(1)
+local s = FBB.state
+s.round = 8; s.gold = 10
+local function U(name) for _,u in ipairs(FBB.UNITS) do if u.name==name then return FBB.copyUnit(u) end end error(name) end
+s.board = { U("Kobold Geomancer"), U("Murloc Tidehunter"), U("Defias Cutpurse"), U("Risen Footman"), U("Goblin Sapper"), U("Harvest Golem"), U("Gnoll Brute") }
+FBB.Toggle()
+''')
+nodes, L, org = check("shop")
+assert not m.overlap_problems(nodes, L, org), m.overlap_problems(nodes, L, org)[:5]
+
+lua.execute("FBB.DoFight()")
+check("arena")
+for _ in range(3000):
+    tick(0.05)
+assert lua.eval("#SOUND_LOG") > 0, "no sounds were requested"
+tick(1.0)
+nodes, L, org = check("arena_end")
+lua.execute('''for _, n in ipairs(DUMP_NODES()) do if n._kind=="button" and n.label and n.label._text=="Continue" and n._shown then n._scripts.OnClick(n,"LeftButton") end end''')
+bad = lua.eval('''(function() local bad=0
+  for _, n in ipairs(DUMP_NODES()) do if n._kind=="button" and n.bx then
+    local p=n._points[1]; if p and (math.abs(p.x-n.bx)>0.01 or math.abs(p.y-n.by)>0.01) then bad=bad+1 end end end return bad end)()''')
+assert bad == 0, "%d arena cards did not return home" % bad
+print("ALL OK")
