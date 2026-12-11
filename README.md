@@ -19,13 +19,17 @@ Copy this folder into `Interface/AddOns/` as `ForeverBoardBrawl`, then restart t
 | `/fbb sell <n>` | Sell board slot n (+1g) |
 | `/fbb fight` | Fight this round's opponent |
 | `/fbb hero [n]` | List heroes, or switch to hero n (restarts the game) |
+| `/fbb scale <0.5-1.6>` | Resize the window (saved) |
+| `/fbb anim on\|off` | Turn the battle replay on or off |
 | `/fbb freeze` | Keep this shop for next round instead of rerolling it |
 | `/fbb stats` | Show your saved lifetime stats |
 | `/fbb power [n]` | Use your hero power (n = board slot, for powers that target) |
 
-In the window: click a shop unit to buy it, click a board unit to sell it, shift-click a board unit to move it left. Leftmost units attack first.
+In the window: click a shop card to buy it. On your board, right-click sells, Shift-click moves a unit left and Ctrl-click moves it right. Leftmost units attack first. For hero powers that need a target, press the power button and then click one of your units (they glow gold).
 
-## Rules (v0.7)
+Pressing **Fight!** plays the battle back on an arena: units attack, numbers float up, and you can Skip or change the speed. `/fbb anim off` turns the replay off.
+
+## Rules (v0.8)
 
 - 30 health, 7 board slots, 4 shop slots.
 - Same-trait synergy: 2 units of a trait get +1/+1, 4 get +2/+2.

@@ -1,105 +1,785 @@
 -- Forever Board Brawl: the game window.
--- Click a shop unit to buy it, click a board unit to sell it (shift-click moves it left).
+--
+-- Layout (760 x 560): header, a status strip, the shop and board on the left, and the hero, synergies
+-- and combat log on the right. Everything is built from flat textures (no backdrop API) in the same
+-- style as the ActionWheels / ReactWheel windows.
+--
+-- Controls:  click a shop card to buy.  On the board: right-click sells, Shift-click moves a unit left,
+-- Ctrl-click moves it right.  Hero powers that need a target: press the power button, then click a unit.
 
 FBB = FBB or {}
+local UI = {}
+FBB.UI = UI
 
-local frame
-local shopButtons = {}
-local boardButtons = {}
-local infoText, logText
-local powerButton, heroButton, freezeButton
-local targeting = false
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local FONT = "Fonts\\ARIALN.TTF"
+local NUMFONT = "Fonts\\FRIZQT__.TTF"
 
-local function unitLabel(u)
-  local prefix = ""
-  if u.golden then prefix = "|cffffd100*|r " end
-  local tags = FBB.KeywordTag(u)
-  if tags == "" then tags = " " end
-  return prefix .. u.name .. "\n" .. u.atk .. " / " .. u.hp .. "  [" .. u.trait .. "]\n|cff99ccff" .. tags .. "|r"
+local W, H = 760, 560
+local PAD = 14
+local CARD_W, CARD_H, GAP = 96, 118, 8
+local SIDE_X, SIDE_W = 466, 280
+
+---------------------------------------------------------------------------
+-- Palette
+---------------------------------------------------------------------------
+local C = {
+  bg = { 0.06, 0.06, 0.09, 0.98 },
+  panel = { 0.10, 0.10, 0.14, 1 },
+  field = { 0.03, 0.03, 0.06, 1 },
+  line = { 0.26, 0.28, 0.35, 1 },
+  text = { 0.92, 0.92, 0.95 },
+  muted = { 0.62, 0.65, 0.72 },
+  accent = { 0.28, 0.56, 1 },
+  gold = { 1, 0.82, 0.1 },
+  danger = { 1, 0.4, 0.4 },
+  good = { 0.35, 1, 0.5 },
+}
+UI.c = C
+
+-- Card border colour by shop tier.
+local TIER_COLOR = {
+  { 0.55, 0.57, 0.62 },
+  { 0.30, 0.80, 0.42 },
+  { 0.30, 0.58, 1.00 },
+  { 0.72, 0.42, 1.00 },
+  { 1.00, 0.58, 0.16 },
+}
+
+-- Accent colour and icon for each trait. Icons are stock game icons; change them here if you like.
+local TRAITS = {
+  Murloc    = { color = { 0.22, 0.76, 0.86 }, icon = "Interface\\Icons\\Spell_Frost_SummonWaterElemental" },
+  Defias    = { color = { 0.86, 0.30, 0.30 }, icon = "Interface\\Icons\\Ability_Rogue_Ambush" },
+  Kobold    = { color = { 0.82, 0.66, 0.30 }, icon = "Interface\\Icons\\INV_Pick_02" },
+  Gnoll     = { color = { 0.78, 0.50, 0.24 }, icon = "Interface\\Icons\\Ability_Hunter_Pet_Hyena" },
+  Construct = { color = { 0.62, 0.68, 0.80 }, icon = "Interface\\Icons\\INV_Misc_Gear_01" },
+  Beast     = { color = { 0.46, 0.82, 0.36 }, icon = "Interface\\Icons\\Ability_Hunter_Pet_Raptor" },
+  Goblin    = { color = { 0.72, 0.92, 0.22 }, icon = "Interface\\Icons\\INV_Misc_Coin_01" },
+  Undead    = { color = { 0.62, 0.46, 0.88 }, icon = "Interface\\Icons\\Spell_Shadow_RaiseDead" },
+  Token     = { color = { 0.60, 0.60, 0.66 }, icon = "Interface\\Icons\\INV_Misc_QuestionMark" },
+}
+local function traitInfo(t) return TRAITS[t] or TRAITS.Token end
+UI.traits = TRAITS
+
+-- Keyword chips on the cards: letter, colour, and the unit field that switches each one on.
+local CHIPS = {
+  { key = "taunt",    text = "T", color = { 0.62, 0.42, 0.20 } },
+  { key = "shield",   text = "S", color = { 0.90, 0.78, 0.25 } },
+  { key = "windfury", text = "W", color = { 0.30, 0.78, 0.90 } },
+  { key = "poison",   text = "P", color = { 0.36, 0.78, 0.30 } },
+  { key = "reborn",   text = "R", color = { 0.66, 0.46, 0.92 } },
+  { key = "soc",      text = "!", color = { 0.94, 0.52, 0.16 } },
+  { key = "bc",       text = "B", color = { 0.30, 0.56, 1.00 } },
+  { key = "dr",       text = "D", color = { 0.82, 0.30, 0.34 } },
+}
+local MAX_CHIPS = 5
+
+---------------------------------------------------------------------------
+-- Widgets
+---------------------------------------------------------------------------
+-- A thin square border made of four edge textures. Behaves like one texture for SetVertexColor.
+local function SquareBorder(parent, layer, thickness)
+  local t = thickness or 1
+  local e = {}
+  local function edge(p1, p2, w, h)
+    local tex = parent:CreateTexture(nil, layer or "BORDER")
+    tex:SetTexture(WHITE)
+    tex:SetPoint(p1, parent, p1, 0, 0)
+    tex:SetPoint(p2, parent, p2, 0, 0)
+    if w then tex:SetWidth(w) end
+    if h then tex:SetHeight(h) end
+    e[#e + 1] = tex
+  end
+  edge("TOPLEFT", "TOPRIGHT", nil, t)
+  edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, t)
+  edge("TOPLEFT", "BOTTOMLEFT", t, nil)
+  edge("TOPRIGHT", "BOTTOMRIGHT", t, nil)
+  local border = {}
+  function border:SetVertexColor(r, g, b, a)
+    for _, tex in ipairs(e) do tex:SetVertexColor(r, g, b, a or 1) end
+  end
+  function border:Show() for _, tex in ipairs(e) do tex:Show() end end
+  function border:Hide() for _, tex in ipairs(e) do tex:Hide() end end
+  return border
+end
+UI.SquareBorder = SquareBorder
+
+-- outline: nil = plain, true = outlined body font, "num" = outlined number font
+local function Text(parent, text, size, color, w, justify, outline)
+  local fs = parent:CreateFontString(nil, "OVERLAY")
+  fs:SetFont(outline == "num" and NUMFONT or FONT, size or 12, outline and "OUTLINE" or nil)
+  local col = color or C.text
+  fs:SetTextColor(col[1], col[2], col[3])
+  fs:SetJustifyH(justify or "LEFT")
+  if w then fs:SetWidth(w) end
+  fs:SetText(text or "")
+  return fs
+end
+UI.Text = Text
+
+local function Panel(parent, x, y, w, h, color)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetWidth(w)
+  f:SetHeight(h)
+  f:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+  f.bg = f:CreateTexture(nil, "BACKGROUND")
+  f.bg:SetAllPoints(f)
+  f.bg:SetTexture(WHITE)
+  local col = color or C.panel
+  f.bg:SetVertexColor(col[1], col[2], col[3], col[4] or 1)
+  f.border = SquareBorder(f, "BORDER", 1)
+  f.border:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
+  return f
+end
+UI.Panel = Panel
+
+local STYLES = {
+  default = { fill = { 0.19, 0.21, 0.29 }, border = { 0.40, 0.44, 0.56 }, text = { 0.93, 0.94, 0.98 } },
+  primary = { fill = { 0.18, 0.42, 0.84 }, border = { 0.42, 0.66, 1.00 }, text = { 1.00, 1.00, 1.00 } },
+  success = { fill = { 0.12, 0.50, 0.28 }, border = { 0.32, 0.82, 0.50 }, text = { 0.94, 1.00, 0.96 } },
+  danger  = { fill = { 0.50, 0.14, 0.16 }, border = { 0.90, 0.40, 0.42 }, text = { 1.00, 0.90, 0.90 } },
+  info    = { fill = { 0.10, 0.40, 0.46 }, border = { 0.32, 0.74, 0.82 }, text = { 0.92, 0.99, 1.00 } },
+}
+
+local function styleButton(b)
+  local st = STYLES[b.style or "default"]
+  local dim = b.disabled and 0.45 or 1
+  b.bg:SetVertexColor(st.fill[1] * dim, st.fill[2] * dim, st.fill[3] * dim, 1)
+  b.border:SetVertexColor(st.border[1] * dim, st.border[2] * dim, st.border[3] * dim, 1)
+  if b.disabled then
+    b.label:SetTextColor(0.6, 0.6, 0.66)
+  else
+    b.label:SetTextColor(st.text[1], st.text[2], st.text[3])
+  end
 end
 
--- getUnit() returns the unit currently shown on the button, for the tooltip.
-local function makeUnitButton(parent, x, y, onClick, getUnit)
-  local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  b:SetWidth(120)
-  b:SetHeight(56)
-  b:SetScript("OnEnter", function()
-    local u = getUnit()
-    if not u then return end
-    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-    GameTooltip:SetText(u.name .. (u.golden and " (golden)" or ""))
-    GameTooltip:AddLine(u.atk .. " attack / " .. u.hp .. " health  [" .. u.trait .. "]", 1, 1, 1)
-    local kw = FBB.KeywordText(u)
-    for i = 1, #kw do GameTooltip:AddLine(kw[i], 0.6, 0.8, 1, 1) end
+-- A raised flat button. The handler gets (mouseButton). SetLabel, SetDisabled and SetStyle are added.
+function UI.Button(parent, text, w, h, onClick, style, size)
+  local b = CreateFrame("Button", nil, parent)
+  b:SetWidth(w)
+  b:SetHeight(h or 24)
+  b.style = style or "default"
+  b.disabled = false
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints(b)
+  b.bg:SetTexture(WHITE)
+  b.border = SquareBorder(b, "BORDER", 1)
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+  b.hl:SetAllPoints(b)
+  b.hl:SetTexture(WHITE)
+  b.hl:SetVertexColor(1, 1, 1, 0.14)
+  local top = b:CreateTexture(nil, "ARTWORK")
+  top:SetTexture(WHITE)
+  top:SetHeight(1)
+  top:SetPoint("TOPLEFT", b, "TOPLEFT", 1, -1)
+  top:SetPoint("TOPRIGHT", b, "TOPRIGHT", -1, -1)
+  top:SetVertexColor(1, 1, 1, 0.20)
+  local bot = b:CreateTexture(nil, "ARTWORK")
+  bot:SetTexture(WHITE)
+  bot:SetHeight(1)
+  bot:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
+  bot:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+  bot:SetVertexColor(0, 0, 0, 0.40)
+  b.pressed = b:CreateTexture(nil, "OVERLAY")
+  b.pressed:SetAllPoints(b)
+  b.pressed:SetTexture(WHITE)
+  b.pressed:SetVertexColor(0, 0, 0, 0.30)
+  b.pressed:Hide()
+  b:SetScript("OnMouseDown", function(self) if not self.disabled then self.pressed:Show() end end)
+  b:SetScript("OnMouseUp", function(self) self.pressed:Hide() end)
+  b:SetScript("OnLeave", function(self) self.pressed:Hide() end)
+  b.label = Text(b, text, size or 12, C.text, w - 8, "CENTER")
+  b.label:SetPoint("CENTER", b, "CENTER", 0, 0)
+  if b.label.SetWordWrap then b.label:SetWordWrap(false) end
+  b:RegisterForClicks("LeftButtonUp")
+  function b:SetLabel(t) self.label:SetText(t or "") end
+  function b:SetStyle(st) self.style = st; styleButton(self) end
+  function b:SetDisabled(d)
+    self.disabled = d and true or false
+    if self.disabled then self.hl:Hide() else self.hl:Show() end
+    styleButton(self)
+  end
+  b:SetScript("OnClick", function(self, button)
+    if self.disabled then return end
+    if onClick then onClick(button) end
+  end)
+  styleButton(b)
+  return b
+end
+
+-- Small helper: attach a plain tooltip to any frame.
+local function tip(f, title, body)
+  f:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:SetText(title)
+    if body then GameTooltip:AddLine(body, 1, 1, 1, 1) end
     GameTooltip:Show()
   end)
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-  b:SetScript("OnClick", onClick)
-  return b
+  f:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+---------------------------------------------------------------------------
+-- Cards
+---------------------------------------------------------------------------
+local flashing = {}
+local flashFrame
+
+local function startFlash(card)
+  card.flashT = 0.35
+  card.flash:SetVertexColor(1, 1, 1, 0.45)
+  card.flash:Show()
+  flashing[card] = true
+  if not flashFrame then
+    flashFrame = CreateFrame("Frame")
+    flashFrame:SetScript("OnUpdate", function(_, elapsed)
+      for c in pairs(flashing) do
+        c.flashT = c.flashT - elapsed
+        if c.flashT <= 0 then
+          c.flash:Hide()
+          flashing[c] = nil
+        else
+          c.flash:SetVertexColor(1, 1, 1, 0.45 * (c.flashT / 0.35))
+        end
+      end
+    end)
+  end
+end
+
+local function statColor(cur, base)
+  if base and cur > base then return C.good end
+  return { 1, 1, 1 }
+end
+
+local function showTooltip(card)
+  local u = card.unit
+  if not u then return end
+  GameTooltip:SetOwner(card, "ANCHOR_RIGHT")
+  local tc = TIER_COLOR[u.tier or 1] or TIER_COLOR[1]
+  GameTooltip:SetText(u.name .. (u.golden and "  |cffffd100(golden)|r" or ""), tc[1], tc[2], tc[3])
+  local ti = traitInfo(u.trait)
+  GameTooltip:AddLine("Tier " .. (u.tier or 1) .. "  -  " .. u.trait, ti.color[1], ti.color[2], ti.color[3])
+  GameTooltip:AddLine(u.atk .. " attack / " .. u.hp .. " health", 1, 1, 1)
+  local kw = FBB.KeywordText(u)
+  for i = 1, #kw do GameTooltip:AddLine(kw[i], 0.6, 0.8, 1, 1) end
+  if card.kind == "shop" then
+    GameTooltip:AddLine("Click to buy for " .. FBB.BUY_COST .. " gold.", 0.6, 0.9, 0.6)
+  else
+    GameTooltip:AddLine("Right-click to sell (+" .. FBB.SELL_VALUE .. "g). Shift-click: move left. Ctrl-click: move right.", 0.7, 0.7, 0.75, 1)
+  end
+  GameTooltip:Show()
+end
+
+local function newCard(parent, x, y, kind, onClick)
+  local c = CreateFrame("Button", nil, parent)
+  c:SetWidth(CARD_W)
+  c:SetHeight(CARD_H)
+  c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+  c.kind = kind
+
+  c.bg = c:CreateTexture(nil, "BACKGROUND")
+  c.bg:SetAllPoints(c)
+  c.bg:SetTexture(WHITE)
+  c.border = SquareBorder(c, "BORDER", 2)
+
+  -- a soft coloured wash behind the icon
+  c.wash = c:CreateTexture(nil, "BACKGROUND", nil, 1)
+  c.wash:SetTexture(WHITE)
+  c.wash:SetPoint("TOPLEFT", c, "TOPLEFT", 2, -2)
+  c.wash:SetPoint("TOPRIGHT", c, "TOPRIGHT", -2, -2)
+  c.wash:SetHeight(56)
+
+  c.iconRing = c:CreateTexture(nil, "ARTWORK")
+  c.iconRing:SetTexture(WHITE)
+  c.iconRing:SetWidth(44)
+  c.iconRing:SetHeight(44)
+  c.iconRing:SetPoint("TOP", c, "TOP", 0, -8)
+
+  c.icon = c:CreateTexture(nil, "OVERLAY")
+  c.icon:SetWidth(40)
+  c.icon:SetHeight(40)
+  c.icon:SetPoint("TOP", c, "TOP", 0, -10)
+  c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+  c.name = Text(c, "", 10, C.text, CARD_W - 8, "CENTER")
+  c.name:SetPoint("TOP", c, "TOP", 0, -56)
+  c.name:SetHeight(24)
+  c.name:SetJustifyV("TOP")
+
+  c.chips = {}
+  for i = 1, MAX_CHIPS do
+    local chip = c:CreateTexture(nil, "ARTWORK")
+    chip:SetTexture(WHITE)
+    chip:SetWidth(16)
+    chip:SetHeight(14)
+    chip:SetPoint("TOPLEFT", c, "TOPLEFT", 5 + (i - 1) * 18, -82)
+    local t = Text(c, "", 10, { 0.05, 0.05, 0.08 }, 16, "CENTER", true)
+    t:SetPoint("CENTER", chip, "CENTER", 0, 0)
+    c.chips[i] = { tex = chip, text = t }
+  end
+
+  -- stat badges: attack (left), health (right)
+  c.atkBg = c:CreateTexture(nil, "ARTWORK")
+  c.atkBg:SetTexture(WHITE)
+  c.atkBg:SetVertexColor(0.78, 0.50, 0.10, 1)
+  c.atkBg:SetWidth(30)
+  c.atkBg:SetHeight(18)
+  c.atkBg:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 4, 4)
+  c.atk = Text(c, "", 13, { 1, 1, 1 }, 30, "CENTER", "num")
+  c.atk:SetPoint("CENTER", c.atkBg, "CENTER", 0, 0)
+
+  c.hpBg = c:CreateTexture(nil, "ARTWORK")
+  c.hpBg:SetTexture(WHITE)
+  c.hpBg:SetVertexColor(0.70, 0.16, 0.18, 1)
+  c.hpBg:SetWidth(30)
+  c.hpBg:SetHeight(18)
+  c.hpBg:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -4, 4)
+  c.hp = Text(c, "", 13, { 1, 1, 1 }, 30, "CENTER", "num")
+  c.hp:SetPoint("CENTER", c.hpBg, "CENTER", 0, 0)
+
+  c.foot = Text(c, "", 11, C.gold, 34, "CENTER", "num")
+  c.foot:SetPoint("BOTTOM", c, "BOTTOM", 0, 7)
+
+  c.star = Text(c, "", 14, C.gold, 20, "LEFT", "num")
+  c.star:SetPoint("TOPLEFT", c, "TOPLEFT", 5, -4)
+
+  c.slotNum = Text(c, "", 26, { 0.22, 0.24, 0.30 }, CARD_W, "CENTER", "num")
+  c.slotNum:SetPoint("CENTER", c, "CENTER", 0, 0)
+
+  c.hl = c:CreateTexture(nil, "HIGHLIGHT")
+  c.hl:SetAllPoints(c)
+  c.hl:SetTexture(WHITE)
+  c.hl:SetVertexColor(1, 1, 1, 0.10)
+
+  c.float = Text(c, "", 20, C.danger, CARD_W, "CENTER", "num")
+  c.float:SetPoint("CENTER", c, "CENTER", 0, 12)
+  c.floatT = 0
+
+  c.flash = c:CreateTexture(nil, "OVERLAY", nil, 2)
+  c.flash:SetAllPoints(c)
+  c.flash:SetTexture(WHITE)
+  c.flash:Hide()
+
+  c.glow = SquareBorder(c, "OVERLAY", 2)
+  c.glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+  c.glow:Hide()
+
+  c:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  c:SetScript("OnClick", function(self, button) onClick(button) end)
+  c:SetScript("OnEnter", function(self) showTooltip(self) end)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return c
+end
+
+-- Fill a card from a unit, or draw it as an empty slot when unit is nil.
+local function setCard(c, unit, slot, targetable, noflash)
+  local prev = c.unit
+  c.unit = unit
+  c.glow:Hide()
+  if not unit then
+    c.bg:SetVertexColor(0.07, 0.07, 0.10, 0.8)
+    c.border:SetVertexColor(0.17, 0.18, 0.23, 1)
+    c.wash:Hide(); c.iconRing:Hide(); c.icon:Hide(); c.name:SetText(""); c.atkBg:Hide(); c.atk:SetText("")
+    c.hpBg:Hide(); c.hp:SetText(""); c.foot:SetText(""); c.star:SetText("")
+    for i = 1, MAX_CHIPS do c.chips[i].tex:Hide(); c.chips[i].text:SetText("") end
+    c.slotNum:SetText(slot and tostring(slot) or "")
+    return
+  end
+  local ti = traitInfo(unit.trait)
+  local tc = TIER_COLOR[unit.tier or 1] or TIER_COLOR[1]
+  c.slotNum:SetText("")
+  c.bg:SetVertexColor(0.11, 0.11, 0.16, 1)
+  if unit.golden then
+    c.border:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    c.star:SetText("*")
+  else
+    c.border:SetVertexColor(tc[1], tc[2], tc[3], 1)
+    c.star:SetText("")
+  end
+  c.wash:Show()
+  c.wash:SetVertexColor(ti.color[1], ti.color[2], ti.color[3], 0.22)
+  c.iconRing:Show()
+  c.iconRing:SetVertexColor(ti.color[1], ti.color[2], ti.color[3], 1)
+  c.icon:Show()
+  c.icon:SetTexture(ti.icon)
+  c.name:SetText(unit.name)
+  if unit.golden then
+    c.name:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+  else
+    c.name:SetTextColor(C.text[1], C.text[2], C.text[3])
+  end
+
+  local n = 0
+  for i = 1, #CHIPS do
+    local ch = CHIPS[i]
+    if unit[ch.key] and n < MAX_CHIPS then
+      n = n + 1
+      c.chips[n].tex:Show()
+      c.chips[n].tex:SetVertexColor(ch.color[1], ch.color[2], ch.color[3], 1)
+      c.chips[n].text:SetText(ch.text)
+    end
+  end
+  for i = n + 1, MAX_CHIPS do
+    c.chips[i].tex:Hide()
+    c.chips[i].text:SetText("")
+  end
+
+  local base = FBB.BaseUnit and FBB.BaseUnit(unit.name)
+  if unit.golden then base = nil end
+  c.atkBg:Show(); c.hpBg:Show()
+  c.atk:SetText(tostring(unit.atk))
+  c.hp:SetText(tostring(unit.hp))
+  local ac = statColor(unit.atk, base and base.atk)
+  local hc = statColor(unit.hp, base and base.hp)
+  c.atk:SetTextColor(ac[1], ac[2], ac[3])
+  c.hp:SetTextColor(hc[1], hc[2], hc[3])
+
+  if c.kind == "shop" then
+    c.foot:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+    c.foot:SetText(FBB.BUY_COST .. "g")
+  else
+    c.foot:SetTextColor(tc[1], tc[2], tc[3])
+    c.foot:SetText("T" .. (unit.tier or 1))
+    if targetable then c.glow:Show() end
+  end
+
+  if prev ~= unit and not noflash then startFlash(c) end
+end
+
+---------------------------------------------------------------------------
+-- State shared by the window
+---------------------------------------------------------------------------
+local frame
+local shopCards, boardCards = {}, {}
+local targeting = false
+local logLines = {}
+local logFonts = {}
+local LOG_ROWS = 8
+local stat = {}     -- status strip widgets
+local hero = {}     -- hero panel widgets
+local syn = { rows = {} }
+local tierBox = {}
+local banner, overRoot, overText, overSub
+local actionRoll, actionFreeze, actionFight
+local arena = { p = {}, e = {} }
+local playback = nil
+
+local function colorLog(line)
+  local plain = string.gsub(line, "|c%x%x%x%x%x%x%x%x", "")
+  plain = string.gsub(plain, "|r", "")
+  local c
+  if string.find(plain, "dies") then c = "|cffff6b6b"
+  elseif string.find(plain, "Deathrattle") or string.find(plain, "reborn") then c = "|cffc08cff"
+  elseif string.find(plain, "Divine Shield") then c = "|cffffd84a"
+  elseif string.find(plain, "poisoned") then c = "|cff7dff6b"
+  elseif string.find(plain, "opens fire") then c = "|cffff9a3c"
+  elseif string.sub(line, 1, 2) == "  " then c = "|cff9aa0ad"
+  elseif string.find(line, "|c") then return line end
+  if c then return c .. plain .. "|r" end
+  return line
+end
+
+local function redrawLog()
+  local n = #logLines
+  local start = n - LOG_ROWS + 1
+  if start < 1 then start = 1 end
+  for i = 1, LOG_ROWS do
+    local line = logLines[start + i - 1]
+    logFonts[i]:SetText(line and colorLog(line) or "")
+  end
+end
+
+function FBB.SetLog(lines)
+  logLines = {}
+  for i = 1, #lines do logLines[#logLines + 1] = lines[i] end
+  if frame then redrawLog() end
+end
+
+-- Chat message plus a line in the log panel.
+function FBB.Notify(msg, bad)
+  local c = bad and "|cffff8800" or "|cff33ccff"
+  if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(c .. "FBB:|r " .. msg) end
+  logLines[#logLines + 1] = (bad and "|cffff8800" or "|cff8fd3ff") .. msg .. "|r"
+  while #logLines > 60 do table.remove(logLines, 1) end
+  if frame then redrawLog() end
+end
+
+local function showBanner(text, color)
+  if not banner then return end
+  banner.text:SetText(text)
+  banner.text:SetTextColor(color[1], color[2], color[3])
+  banner.t = 2.6
+  banner:SetAlpha(1)
+  banner:Show()
+end
+
+---------------------------------------------------------------------------
+-- Refresh
+---------------------------------------------------------------------------
+local function healthColor(frac)
+  if frac > 0.6 then return 0.30, 0.80, 0.38 end
+  if frac > 0.3 then return 0.92, 0.72, 0.18 end
+  return 0.88, 0.26, 0.26
+end
+
+local function setTierBox(s)
+  local t = FBB.MaxTierForRound(s.round)
+  for i = 1, 5 do
+    local col = TIER_COLOR[i]
+    local on = i <= t
+    tierBox.pips[i]:SetVertexColor(col[1], col[2], col[3], on and 1 or 0.18)
+  end
+  tierBox.title:SetText("SHOP TIER " .. t)
+  if t < 5 then
+    tierBox.sub:SetText("Tier " .. (t + 1) .. " at round " .. (3 * t + 1))
+  else
+    tierBox.sub:SetText("Maximum tier")
+  end
+end
+
+local function setSynergies(s)
+  local counts, order = {}, {}
+  for i = 1, #s.board do
+    local t = s.board[i].trait
+    if not counts[t] then counts[t] = 0; order[#order + 1] = t end
+    counts[t] = counts[t] + 1
+  end
+  table.sort(order, function(a, b)
+    if counts[a] ~= counts[b] then return counts[a] > counts[b] end
+    return a < b
+  end)
+  for i = 1, #syn.rows do
+    local row = syn.rows[i]
+    local t = order[i]
+    if t then
+      local ti = traitInfo(t)
+      local bonus = 0
+      for j = 1, #FBB.SYNERGY_STEPS do
+        if counts[t] >= FBB.SYNERGY_STEPS[j].need then bonus = FBB.SYNERGY_STEPS[j].bonus break end
+      end
+      row.dot:Show()
+      row.dot:SetVertexColor(ti.color[1], ti.color[2], ti.color[3], 1)
+      row.name:SetText(t)
+      row.name:SetTextColor(ti.color[1], ti.color[2], ti.color[3])
+      row.count:SetText("x" .. counts[t])
+      if bonus > 0 then
+        row.bonus:SetText("+" .. bonus .. "/+" .. bonus)
+        row.bonus:SetTextColor(C.good[1], C.good[2], C.good[3])
+      else
+        row.bonus:SetText("2 for +1/+1")
+        row.bonus:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
+      end
+    else
+      row.dot:Hide()
+      row.name:SetText("")
+      row.count:SetText("")
+      row.bonus:SetText("")
+    end
+  end
+  syn.empty:SetText(#order == 0 and "Buy units to start a trait." or "")
 end
 
 function FBB.Refresh()
   if not frame then return end
   local s = FBB.state
-  if not s then
-    infoText:SetText("No game running. Click New Game.")
+  if not s then return end
+
+  -- status strip
+  stat.round.value:SetText(tostring(s.round))
+  local boss = FBB.BossForRound(s.round)
+  stat.round.sub:SetText(boss and ("BOSS: " .. boss) or "")
+  stat.gold.value:SetText(tostring(s.gold))
+  local frac = s.health / FBB.START_HEALTH
+  if frac < 0 then frac = 0 end
+  if frac > 1 then frac = 1 end
+  local r, g, b = healthColor(frac)
+  stat.hpFill:SetVertexColor(r, g, b, 1)
+  stat.hpFill:SetWidth(math.max(1, (stat.hpBarW - 2) * frac))
+  stat.hpText:SetText(math.max(0, s.health) .. " / " .. FBB.START_HEALTH)
+  stat.wl.value:SetText(s.wins .. " - " .. s.losses)
+  local best = FBB_Save and FBB_Save.bestRound
+  stat.best.value:SetText(best and tostring(best) or "-")
+
+  -- shop and board
+  for i = 1, FBB.SHOP_SIZE do setCard(shopCards[i], s.shop[i], i, false) end
+  local h = FBB.HEROES[s.hero]
+  local targetable = targeting and h.needsTarget
+  for i = 1, FBB.MAX_BOARD do setCard(boardCards[i], s.board[i], i, targetable) end
+
+  setTierBox(s)
+  setSynergies(s)
+
+  -- hero panel
+  hero.name:SetText(h.name)
+  hero.power:SetText(h.power)
+  hero.cost:SetText(h.cost == 0 and "free" or (h.cost .. " gold"))
+  hero.desc:SetText(h.desc)
+  if s.over then
+    hero.use:SetLabel("Game over")
+    hero.use:SetDisabled(true)
+  elseif s.powerUsed then
+    hero.use:SetLabel("Used this round")
+    hero.use:SetDisabled(true)
+  elseif targeting then
+    hero.use:SetLabel("Click a unit...  (cancel)")
+    hero.use:SetDisabled(false)
+  else
+    hero.use:SetLabel("Use " .. h.power)
+    hero.use:SetDisabled(s.gold < h.cost)
+  end
+
+  -- action bar
+  actionRoll:SetDisabled(s.over or s.gold < FBB.ROLL_COST)
+  actionFreeze:SetLabel(s.frozen and "Frozen" or "Freeze")
+  actionFreeze:SetStyle(s.frozen and "info" or "default")
+  actionFight:SetDisabled(s.over or #s.board == 0)
+
+  -- game over overlay
+  if s.over then
+    overText:SetText("GAME OVER")
+    overSub:SetText("You reached round " .. s.round .. "   (" .. s.wins .. " wins, " .. s.losses .. " losses)" ..
+      (best and ("\nBest run: round " .. best) or ""))
+    overRoot:Show()
+  else
+    overRoot:Hide()
+  end
+  redrawLog()
+end
+
+---------------------------------------------------------------------------
+-- Actions
+---------------------------------------------------------------------------
+local function doBuy(i)
+  local ok, err, golden, bcMsg = FBB.Buy(i)
+  if not ok then FBB.Notify(err, true) end
+  if bcMsg then FBB.Notify(bcMsg) end
+  if golden then
+    FBB.Notify("Triple! " .. golden.name .. " is now golden.")
+    showBanner("TRIPLE!", C.gold)
+  end
+  FBB.Refresh()
+end
+
+local function doBoardClick(i, button)
+  local s = FBB.state
+  if targeting then
+    targeting = false
+    local ok, err = FBB.UsePower(i)
+    if not ok then FBB.Notify(err, true) end
+    FBB.Refresh()
     return
   end
+  if button == "RightButton" then
+    FBB.Sell(i)
+  elseif IsShiftKeyDown() then
+    if i > 1 then FBB.Move(i, i - 1) end
+  elseif IsControlKeyDown() then
+    if i < #s.board then FBB.Move(i, i + 1) end
+  end
+  FBB.Refresh()
+end
 
-  infoText:SetText("Round " .. s.round .. "   Health " .. s.health .. "   Gold " .. s.gold ..
-    "   W/L " .. s.wins .. "/" .. s.losses .. (s.over and "   GAME OVER" or "") ..
-    (FBB.BossForRound(s.round) and "   |cffff8800BOSS ROUND|r" or "") ..
-    ((FBB_Save and FBB_Save.bestRound) and ("   Best: " .. FBB_Save.bestRound) or ""))
-  freezeButton:SetText(s.frozen and "|cff66ccffFrozen|r" or "Freeze")
-
+local function doPower()
+  local s = FBB.state
   local h = FBB.HEROES[s.hero]
-  heroButton:SetText(h.name)
-  if s.powerUsed then
-    powerButton:SetText(h.power .. " (used)")
-  elseif targeting then
-    powerButton:SetText("Pick a unit...")
+  if h.needsTarget then
+    targeting = not targeting
   else
-    powerButton:SetText(h.power .. " (" .. h.cost .. "g)")
+    local ok, err = FBB.UsePower(nil)
+    if not ok then FBB.Notify(err, true) end
   end
+  FBB.Refresh()
+end
 
-  for i = 1, FBB.SHOP_SIZE do
-    local b = shopButtons[i]
-    local u = s.shop[i]
-    if u then
-      b:SetText(unitLabel(u))
-      b:Show()
-    else
-      b:Hide()
-    end
+-- Show the round's outcome in the log, banner and main window.
+local function finishFight(result, lines)
+  if result.winner == "player" then
+    showBanner("VICTORY", C.good)
+  elseif result.winner == "enemy" then
+    showBanner("DEFEAT  -" .. result.damage, C.danger)
+  else
+    showBanner("DRAW", C.muted)
   end
+  FBB.SetLog(lines)
+  FBB.Refresh()
+end
 
-  for i = 1, FBB.MAX_BOARD do
-    local b = boardButtons[i]
-    local u = s.board[i]
-    if u then
-      b:SetText(unitLabel(u))
-      b:Show()
-    else
-      b:Hide()
-    end
+local function startBattle(result, lines) end  -- defined after the arena is built
+
+function FBB.DoFight()
+  if not FBB.state then return end
+  if playback then return end
+  targeting = false
+  local result, err = FBB.PlayRound()
+  if not result then
+    FBB.Notify(err, true)
+    return
+  end
+  local lines = {}
+  if result.boss then lines[#lines + 1] = "|cffff8800Boss round: " .. result.boss .. "!|r" end
+  for i = 1, #result.log do lines[#lines + 1] = result.log[i] end
+  if result.winner == "player" then
+    lines[#lines + 1] = "|cff55ff77You win the round!|r"
+    if result.reward then lines[#lines + 1] = "|cffffd100Boss reward: +" .. result.reward .. " gold next round.|r" end
+  elseif result.winner == "enemy" then
+    lines[#lines + 1] = "|cffff6b6bYou lose the round and take " .. result.damage .. " damage.|r"
+  else
+    lines[#lines + 1] = "Draw."
+  end
+  if FBB.state.over then lines[#lines + 1] = "|cffff6b6bGame over.|r" end
+
+  local animate = frame and frame:IsShown() and arena.root and result.frames and #result.frames > 1
+    and not (FBB_Save and FBB_Save.anim == false)
+  if animate then
+    startBattle(result, lines)
+  else
+    finishFight(result, lines)
   end
 end
 
-function FBB.SetLog(lines)
-  if not logText then return end
-  local text = ""
-  local n = #lines
-  local start = 1
-  if n > 14 then start = n - 13 end
-  for i = start, n do text = text .. lines[i] .. "\n" end
-  logText:SetText(text)
+local function newGame(heroIdx)
+  targeting = false
+  FBB.NewGame(heroIdx)
+  FBB.SetLog({})
+  FBB.Refresh()
 end
+
+local function cycleHero(dir)
+  if not FBB.state then return end
+  local n = #FBB.HEROES
+  local idx = FBB.state.hero + dir
+  if idx > n then idx = 1 end
+  if idx < 1 then idx = n end
+  FBB.SetHero(idx)
+  targeting = false
+  FBB.SetLog({ FBB.HEROES[idx].name .. ": " .. FBB.HEROES[idx].desc })
+  FBB.Refresh()
+end
+
+---------------------------------------------------------------------------
+-- Build
+---------------------------------------------------------------------------
+local function label(parent, text, x, y, w, color, size)
+  local fs = Text(parent, text, size or 11, color or C.muted, w)
+  fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+  return fs
+end
+
+local function chip(parent, x, w, title)
+  local p = Panel(parent, x, -46, w, 38, C.panel)
+  p.title = label(p, title, 8, -4, w - 12, C.muted, 9)
+  p.value = Text(p, "", 15, C.text, w - 12, "LEFT", "num")
+  p.value:SetPoint("TOPLEFT", p, "TOPLEFT", 8, -17)
+  p.sub = Text(p, "", 9, C.gold, w - 40, "RIGHT")
+  p.sub:SetPoint("TOPRIGHT", p, "TOPRIGHT", -6, -21)
+  return p
+end
+
+local buildArena
 
 local function build()
   frame = CreateFrame("Frame", "FBBFrame", UIParent)
-  frame:SetWidth(540)
-  frame:SetHeight(540)
+  frame:SetWidth(W)
+  frame:SetHeight(H)
   frame:SetFrameStrata("DIALOG")
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   frame:SetMovable(true)
@@ -108,184 +788,423 @@ local function build()
   frame:RegisterForDrag("LeftButton")
   frame:SetScript("OnDragStart", function() frame:StartMoving() end)
   frame:SetScript("OnDragStop", function() frame:StopMovingOrSizing() end)
+  frame:SetScale((FBB_Save and FBB_Save.scale) or 1)
+  if UISpecialFrames then table.insert(UISpecialFrames, "FBBFrame") end
 
-  -- Flat dark panel with a 1px border built from textures (the backdrop API differs between clients).
-  local WHITE = "Interface\\Buttons\\WHITE8X8"
   local bg = frame:CreateTexture(nil, "BACKGROUND")
   bg:SetAllPoints(frame)
   bg:SetTexture(WHITE)
-  bg:SetVertexColor(0.07, 0.07, 0.09, 0.95)
-  local function edge(p1, p2, w, h)
-    local t = frame:CreateTexture(nil, "BORDER")
-    t:SetTexture(WHITE)
-    t:SetVertexColor(0.35, 0.35, 0.42, 1)
-    t:SetPoint(p1, frame, p1, 0, 0)
-    t:SetPoint(p2, frame, p2, 0, 0)
-    if w then t:SetWidth(w) end
-    if h then t:SetHeight(h) end
-  end
-  edge("TOPLEFT", "TOPRIGHT", nil, 1)
-  edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
-  edge("TOPLEFT", "BOTTOMLEFT", 1, nil)
-  edge("TOPRIGHT", "BOTTOMRIGHT", 1, nil)
-  frame:Hide()
+  bg:SetVertexColor(C.bg[1], C.bg[2], C.bg[3], C.bg[4])
+  local border = SquareBorder(frame, "BORDER", 1)
+  border:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
 
-  local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-  title:SetPoint("TOP", frame, "TOP", 0, -16)
-  title:SetText("Forever Board Brawl")
+  -- header
+  local title = Text(frame, "Forever Board Brawl", 18, C.text)
+  title:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 2, -10)
+  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local ver = meta and meta("ForeverBoardBrawl", "Version")
+  local verText = Text(frame, type(ver) == "string" and ("v" .. ver) or "", 11, C.muted)
+  verText:SetPoint("LEFT", title, "RIGHT", 8, -2)
+  local close = UI.Button(frame, "x", 28, 24, function() frame:Hide() end, "danger", 13)
+  close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, -8)
+  local rule = frame:CreateTexture(nil, "ARTWORK")
+  rule:SetTexture(WHITE)
+  rule:SetHeight(1)
+  rule:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -38)
+  rule:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -38)
+  rule:SetVertexColor(C.line[1], C.line[2], C.line[3], 1)
 
-  infoText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-  infoText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -44)
+  -- status strip: Round | Gold | Health bar | Wins-Losses | Best
+  local x = PAD
+  stat.round = chip(frame, x, 150, "ROUND");   x = x + 150 + 8
+  stat.gold = chip(frame, x, 90, "GOLD");      x = x + 90 + 8
+  stat.gold.value:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+  local hpPanel = Panel(frame, x, -46, 240, 38, C.panel)
+  label(hpPanel, "HEALTH", 8, -4, 100, C.muted, 9)
+  stat.hpBarW = 224
+  local track = hpPanel:CreateTexture(nil, "ARTWORK")
+  track:SetTexture(WHITE)
+  track:SetVertexColor(0.03, 0.03, 0.06, 1)
+  track:SetWidth(stat.hpBarW)
+  track:SetHeight(16)
+  track:SetPoint("TOPLEFT", hpPanel, "TOPLEFT", 8, -17)
+  stat.hpFill = hpPanel:CreateTexture(nil, "OVERLAY")
+  stat.hpFill:SetTexture(WHITE)
+  stat.hpFill:SetHeight(14)
+  stat.hpFill:SetPoint("TOPLEFT", track, "TOPLEFT", 1, -1)
+  stat.hpText = Text(hpPanel, "", 11, { 1, 1, 1 }, stat.hpBarW, "CENTER", "num")
+  stat.hpText:SetPoint("CENTER", track, "CENTER", 0, 0)
+  x = x + 240 + 8
+  stat.wl = chip(frame, x, 110, "WINS - LOSSES"); x = x + 110 + 8
+  stat.best = chip(frame, x, W - PAD - x, "BEST ROUND")
 
-  local shopLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  shopLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -68)
-  shopLabel:SetText("Shop (click to buy, 3g)")
-
+  -- shop
+  label(frame, "SHOP", PAD, -96, 60, C.text, 12)
+  label(frame, "click a card to buy", PAD + 48, -98, 200, C.muted, 10)
   for i = 1, FBB.SHOP_SIZE do
-    shopButtons[i] = makeUnitButton(frame, 24 + (i - 1) * 124, -86, function()
-      local ok, err, golden, bcMsg = FBB.Buy(i)
-      if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err) end
-      if bcMsg then DEFAULT_CHAT_FRAME:AddMessage("|cff33ccffFBB:|r " .. bcMsg) end
-      if golden then DEFAULT_CHAT_FRAME:AddMessage("|cffffd100FBB:|r Triple! " .. golden.name .. " is now golden.") end
-      FBB.Refresh()
-    end, function() return FBB.state and FBB.state.shop[i] end)
+    shopCards[i] = newCard(frame, PAD + (i - 1) * (CARD_W + GAP), -114, "shop", function() doBuy(i) end)
   end
 
-  local boardLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  boardLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -150)
-  boardLabel:SetText("Your board (click to sell, shift-click to move left; leftmost attacks first)")
-
+  -- board
+  label(frame, "YOUR BOARD", PAD, -242, 90, C.text, 12)
+  label(frame, "right-click: sell   shift-click: move left   ctrl-click: move right", PAD + 84, -244, 360, C.muted, 10)
   for i = 1, FBB.MAX_BOARD do
-    local col = (i - 1) - 4 * math.floor((i - 1) / 4)
+    local col = (i - 1) % 4
     local row = math.floor((i - 1) / 4)
-    boardButtons[i] = makeUnitButton(frame, 24 + col * 124, -168 - row * 60, function()
-      if targeting then
-        targeting = false
-        local ok, err = FBB.UsePower(i)
-        if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err) end
-      elseif IsShiftKeyDown() then
-        if i > 1 then FBB.Move(i, i - 1) end
-      else
-        FBB.Sell(i)
-      end
-      FBB.Refresh()
-    end, function() return FBB.state and FBB.state.board[i] end)
+    boardCards[i] = newCard(frame, PAD + col * (CARD_W + GAP), -260 - row * (CARD_H + GAP), "board",
+      function(button) doBoardClick(i, button) end)
   end
+  -- 8th slot: shop tier panel
+  local tb = Panel(frame, PAD + 3 * (CARD_W + GAP), -260 - (CARD_H + GAP), CARD_W, CARD_H, C.panel)
+  tierBox.title = Text(tb, "SHOP TIER", 10, C.text, CARD_W - 8, "CENTER")
+  tierBox.title:SetPoint("TOP", tb, "TOP", 0, -10)
+  tierBox.pips = {}
+  for i = 1, 5 do
+    local pip = tb:CreateTexture(nil, "ARTWORK")
+    pip:SetTexture(WHITE)
+    pip:SetWidth(13)
+    pip:SetHeight(13)
+    pip:SetPoint("TOPLEFT", tb, "TOPLEFT", 9 + (i - 1) * 16, -28)
+    tierBox.pips[i] = pip
+  end
+  tierBox.sub = Text(tb, "", 10, C.muted, CARD_W - 10, "CENTER")
+  tierBox.sub:SetPoint("TOP", tb, "TOP", 0, -48)
+  tierBox.sub:SetHeight(24)
+  local legend = Text(tb, "T taunt   S shield\nW windfury P poison\nR reborn  ! start\nB battlecry D death", 8, C.muted, CARD_W - 6, "CENTER")
+  legend:SetPoint("BOTTOM", tb, "BOTTOM", 0, 6)
 
-  local roll = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  roll:SetWidth(100) roll:SetHeight(24)
-  roll:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -294)
-  roll:SetText("Roll (1g)")
-  roll:SetScript("OnClick", function()
-    if not FBB.state then return end
+  -- action bar
+  actionRoll = UI.Button(frame, "Roll  (" .. FBB.ROLL_COST .. "g)", 110, 32, function()
     local ok, err = FBB.RollShop(false)
-    if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err) end
+    if not ok then FBB.Notify(err, true) end
     FBB.Refresh()
-  end)
-
-  local fight = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  fight:SetWidth(100) fight:SetHeight(24)
-  fight:SetPoint("LEFT", roll, "RIGHT", 8, 0)
-  fight:SetText("Fight!")
-  fight:SetScript("OnClick", function() FBB.DoFight() end)
-
-  local new = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  new:SetWidth(100) new:SetHeight(24)
-  new:SetPoint("LEFT", fight, "RIGHT", 8, 0)
-  new:SetText("New Game")
-  new:SetScript("OnClick", function() targeting = false FBB.NewGame() FBB.SetLog({}) FBB.Refresh() end)
-
-  local close = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  close:SetWidth(80) close:SetHeight(24)
-  close:SetPoint("LEFT", new, "RIGHT", 8, 0)
-  close:SetText("Close")
-  close:SetScript("OnClick", function() frame:Hide() end)
-
-  freezeButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  freezeButton:SetWidth(70) freezeButton:SetHeight(24)
-  freezeButton:SetPoint("LEFT", close, "RIGHT", 8, 0)
-  freezeButton:SetText("Freeze")
-  freezeButton:SetScript("OnClick", function()
-    if not FBB.state then return end
+  end, "default", 13)
+  actionRoll:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD, -514)
+  actionFreeze = UI.Button(frame, "Freeze", 90, 32, function()
     FBB.ToggleFreeze()
     FBB.Refresh()
-  end)
-  freezeButton:SetScript("OnEnter", function()
-    GameTooltip:SetOwner(freezeButton, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Freeze")
-    GameTooltip:AddLine("Keep this shop for next round instead of rerolling it.", 1, 1, 1, 1)
-    GameTooltip:Show()
-  end)
-  freezeButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end, "default", 13)
+  actionFreeze:SetPoint("LEFT", actionRoll, "RIGHT", 8, 0)
+  tip(actionFreeze, "Freeze", "Keep this shop for next round instead of rerolling it. Free.")
+  actionFight = UI.Button(frame, "FIGHT!", 150, 32, function() FBB.DoFight() end, "success", 15)
+  actionFight:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 440 - 150, -514)
 
-  heroButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  heroButton:SetWidth(150) heroButton:SetHeight(24)
-  heroButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -324)
-  heroButton:SetScript("OnClick", function()
-    if not FBB.state then return end
-    local nextHero = FBB.state.hero + 1
-    if nextHero > #FBB.HEROES then nextHero = 1 end
-    FBB.SetHero(nextHero)
-    targeting = false
-    FBB.SetLog({ "New game with " .. FBB.HEROES[nextHero].name .. ": " .. FBB.HEROES[nextHero].desc })
-    FBB.Refresh()
+  -- hero panel
+  local hp = Panel(frame, SIDE_X, -96, SIDE_W, 144, C.panel)
+  label(hp, "HERO", 10, -8, 60, C.muted, 9)
+  local prev = UI.Button(hp, "<", 22, 20, function() cycleHero(-1) end, "default", 12)
+  prev:SetPoint("TOPRIGHT", hp, "TOPRIGHT", -36, -5)
+  tip(prev, "Previous hero", "Switching hero starts a new game.")
+  local nxt = UI.Button(hp, ">", 22, 20, function() cycleHero(1) end, "default", 12)
+  nxt:SetPoint("TOPRIGHT", hp, "TOPRIGHT", -10, -5)
+  tip(nxt, "Next hero", "Switching hero starts a new game.")
+  hero.name = Text(hp, "", 14, C.accent, SIDE_W - 20)
+  hero.name:SetPoint("TOPLEFT", hp, "TOPLEFT", 10, -28)
+  hero.power = Text(hp, "", 12, C.gold, 150)
+  hero.power:SetPoint("TOPLEFT", hp, "TOPLEFT", 10, -50)
+  hero.cost = Text(hp, "", 11, C.muted, 100, "RIGHT")
+  hero.cost:SetPoint("TOPRIGHT", hp, "TOPRIGHT", -10, -51)
+  hero.desc = Text(hp, "", 11, C.text, SIDE_W - 20)
+  hero.desc:SetPoint("TOPLEFT", hp, "TOPLEFT", 10, -70)
+  hero.desc:SetHeight(30)
+  hero.desc:SetJustifyV("TOP")
+  hero.use = UI.Button(hp, "Use power", SIDE_W - 20, 26, function() doPower() end, "primary", 12)
+  hero.use:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT", 10, 10)
+
+  -- synergies
+  local sp = Panel(frame, SIDE_X, -248, SIDE_W, 138, C.panel)
+  label(sp, "SYNERGIES", 10, -8, 100, C.muted, 9)
+  label(sp, "2 of a trait: +1/+1    4: +2/+2", 100, -8, 170, C.muted, 9)
+  for i = 1, 7 do
+    local y = -24 - (i - 1) * 16
+    local row = {}
+    row.dot = sp:CreateTexture(nil, "ARTWORK")
+    row.dot:SetTexture(WHITE)
+    row.dot:SetWidth(8)
+    row.dot:SetHeight(8)
+    row.dot:SetPoint("TOPLEFT", sp, "TOPLEFT", 12, y - 3)
+    row.name = Text(sp, "", 12, C.text, 100)
+    row.name:SetPoint("TOPLEFT", sp, "TOPLEFT", 26, y)
+    row.count = Text(sp, "", 12, C.text, 30, "LEFT", "num")
+    row.count:SetPoint("TOPLEFT", sp, "TOPLEFT", 128, y)
+    row.bonus = Text(sp, "", 11, C.good, 100, "RIGHT")
+    row.bonus:SetPoint("TOPRIGHT", sp, "TOPRIGHT", -10, y)
+    syn.rows[i] = row
+  end
+  syn.empty = Text(sp, "", 11, C.muted, SIDE_W - 20, "CENTER")
+  syn.empty:SetPoint("CENTER", sp, "CENTER", 0, -6)
+
+  -- combat log
+  local lp = Panel(frame, SIDE_X, -394, SIDE_W, 110, C.field)
+  label(lp, "COMBAT LOG", 10, -6, 100, C.muted, 9)
+  for i = 1, LOG_ROWS do
+    local fs = Text(lp, "", 10, C.text, SIDE_W - 20)
+    fs:SetPoint("TOPLEFT", lp, "TOPLEFT", 10, -18 - (i - 1) * 11)
+    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    logFonts[i] = fs
+  end
+
+  -- sidebar buttons
+  local newBtn = UI.Button(frame, "New Game", 110, 32, function() newGame(nil) end, "default", 12)
+  newBtn:SetPoint("TOPLEFT", frame, "TOPLEFT", SIDE_X + SIDE_W - 110, -514)
+  local statsBtn = UI.Button(frame, "Stats", 70, 32, function() SlashCmdList["FBB"]("stats") end, "default", 12)
+  statsBtn:SetPoint("RIGHT", newBtn, "LEFT", -8, 0)
+
+  -- result banner (fades out)
+  banner = CreateFrame("Frame", nil, frame)
+  banner:SetWidth(300)
+  banner:SetHeight(50)
+  banner:SetFrameStrata("FULLSCREEN_DIALOG")
+  banner:SetPoint("CENTER", frame, "CENTER", -150, 0)
+  banner.bg = banner:CreateTexture(nil, "BACKGROUND")
+  banner.bg:SetAllPoints(banner)
+  banner.bg:SetTexture(WHITE)
+  banner.bg:SetVertexColor(0, 0, 0, 0.75)
+  banner.text = Text(banner, "", 26, C.text, 300, "CENTER", "num")
+  banner.text:SetPoint("CENTER", banner, "CENTER", 0, 0)
+  banner:Hide()
+  banner:SetScript("OnUpdate", function(self, elapsed)
+    self.t = (self.t or 0) - elapsed
+    if self.t <= 0 then self:Hide()
+    elseif self.t < 0.8 then self:SetAlpha(self.t / 0.8) end
   end)
 
-  powerButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  powerButton:SetWidth(140) powerButton:SetHeight(24)
-  powerButton:SetPoint("LEFT", heroButton, "RIGHT", 8, 0)
-  powerButton:SetScript("OnClick", function()
-    if not FBB.state then return end
-    local h = FBB.HEROES[FBB.state.hero]
-    if h.needsTarget then
-      targeting = not targeting
-    else
-      local ok, err = FBB.UsePower(nil)
-      if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err) end
-    end
-    FBB.Refresh()
-  end)
-  powerButton:SetScript("OnEnter", function()
-    if not FBB.state then return end
-    local h = FBB.HEROES[FBB.state.hero]
-    GameTooltip:SetOwner(powerButton, "ANCHOR_RIGHT")
-    GameTooltip:SetText(h.power)
-    GameTooltip:AddLine(h.desc, 1, 1, 1, 1)
-    GameTooltip:Show()
-  end)
-  powerButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- game over overlay
+  overRoot = CreateFrame("Frame", nil, frame)
+  overRoot:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -39)
+  overRoot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+  overRoot:SetFrameStrata("FULLSCREEN_DIALOG")
+  overRoot:EnableMouse(true)
+  local dim = overRoot:CreateTexture(nil, "BACKGROUND")
+  dim:SetAllPoints(overRoot)
+  dim:SetTexture(WHITE)
+  dim:SetVertexColor(0, 0, 0, 0.82)
+  overText = Text(overRoot, "", 34, C.danger, 400, "CENTER", "num")
+  overText:SetPoint("CENTER", overRoot, "CENTER", 0, 50)
+  overSub = Text(overRoot, "", 14, C.text, 500, "CENTER")
+  overSub:SetPoint("CENTER", overRoot, "CENTER", 0, -2)
+  local again = UI.Button(overRoot, "Play again", 160, 36, function() newGame(nil) end, "success", 14)
+  again:SetPoint("CENTER", overRoot, "CENTER", 0, -64)
+  overRoot:Hide()
 
-  local heroNote = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  heroNote:SetPoint("LEFT", powerButton, "RIGHT", 8, 0)
-  heroNote:SetText("Click hero to switch (restarts)")
-
-  logText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  logText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -358)
-  logText:SetWidth(490)
-  logText:SetJustifyH("LEFT")
-  logText:SetJustifyV("TOP")
+  buildArena()
+  frame:SetScript("OnHide", function() if playback then endBattle() end end)
+  frame:Hide()
 end
 
-function FBB.DoFight()
-  if not FBB.state then return end
-  local result, err = FBB.PlayRound()
-  if not result then
-    DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err)
-    return
+---------------------------------------------------------------------------
+-- Battle replay: the fight is recorded as snapshots (see Combat.lua) and played back on an arena.
+---------------------------------------------------------------------------
+local STEP = 0.5          -- seconds per recorded frame at speed 1
+local SPEEDS = { 1, 2, 4 }
+
+local function arenaCard(row, i)
+  return row == "p" and arena.p[i] or arena.e[i]
+end
+
+local function floatText(card, text, color)
+  card.float:SetText(text)
+  card.float:SetTextColor(color[1], color[2], color[3])
+  card.floatT = 0.9
+end
+
+local function showFrame(fr, prev)
+  local before = {}
+  if prev then
+    for _, side in ipairs({ prev.p, prev.e }) do
+      for i = 1, #side do before[side[i].uid] = side[i] end
+    end
   end
-  local lines = result.log
-  if result.boss then table.insert(lines, 1, "|cffff8800Boss round: " .. result.boss .. "!|r") end
-  if result.winner == "player" then
-    table.insert(lines, "|cff00ff00You win the round!|r")
-    if result.reward then table.insert(lines, "|cffffd100Boss reward: +" .. result.reward .. " gold next round.|r") end
-  elseif result.winner == "enemy" then
-    table.insert(lines, "|cffff0000You lose the round and take " .. result.damage .. " damage.|r")
+  for _, row in ipairs({ "e", "p" }) do
+    local units = fr[row]
+    for i = 1, FBB.MAX_BOARD do
+      local c = arenaCard(row, i)
+      local u = units[i]
+      setCard(c, u, nil, false, true)
+      if u then
+        if u.uid == fr.atkUid then
+          c.glow:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+          c.glow:Show()
+        elseif u.uid == fr.defUid then
+          c.glow:SetVertexColor(C.danger[1], C.danger[2], C.danger[3], 1)
+          c.glow:Show()
+        end
+        local old = before[u.uid]
+        if old then
+          if u.hp < old.hp then floatText(c, "-" .. (old.hp - u.hp), C.danger)
+          elseif old.shield and not u.shield then floatText(c, "shield", C.gold)
+          elseif u.hp > old.hp then floatText(c, "+" .. (u.hp - old.hp), C.good)
+          elseif u.atk > old.atk then floatText(c, "+" .. (u.atk - old.atk) .. " atk", C.good) end
+        end
+      else
+        c.float:SetText("")
+        c.floatT = 0
+      end
+    end
+  end
+  arena.note:SetText(fr.note or "")
+end
+
+local function endBattle()
+  if not playback then return end
+  local pb = playback
+  playback = nil
+  arena.root:Hide()
+  finishFight(pb.result, pb.lines)
+end
+
+local function finishPlayback()
+  local pb = playback
+  if not pb or pb.done then return end
+  pb.done = true
+  local r = pb.result
+  local last = pb.frames[#pb.frames]
+  showFrame(last, nil)
+  arena.note:SetText("")
+  if r.winner == "player" then
+    arena.result:SetText("VICTORY")
+    arena.result:SetTextColor(C.good[1], C.good[2], C.good[3])
+  elseif r.winner == "enemy" then
+    arena.result:SetText("DEFEAT  -" .. r.damage)
+    arena.result:SetTextColor(C.danger[1], C.danger[2], C.danger[3])
   else
-    table.insert(lines, "Draw.")
+    arena.result:SetText("DRAW")
+    arena.result:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
   end
-  if FBB.state.over then table.insert(lines, "|cffff0000Game over. Click New Game.|r") end
-  FBB.SetLog(lines)
-  FBB.Refresh()
+  arena.result:Show()
+  arena.cont:Show()
+  arena.skip:Hide()
+  arena.speed:Hide()
+end
+
+startBattle = function(result, lines)
+  playback = { frames = result.frames, i = 0, t = STEP, speed = (FBB_Save and FBB_Save.speed) or 2,
+               result = result, lines = lines, done = false }
+  arena.result:Hide()
+  arena.cont:Hide()
+  arena.skip:Show()
+  arena.speed:Show()
+  arena.speed:SetLabel("Speed x" .. playback.speed)
+  arena.sub:SetText("ROUND " .. (result.round or ""))
+  arena.enemyLabel:SetText(result.boss and ("BOSS  -  " .. result.boss) or "ENEMY WARBAND")
+  arena.enemyLabel:SetTextColor(result.boss and 1 or C.muted[1], result.boss and 0.55 or C.muted[2], result.boss and 0.1 or C.muted[3])
+  arena.bar:SetWidth(1)
+  for _, row in ipairs({ "e", "p" }) do
+    for i = 1, FBB.MAX_BOARD do
+      local c = arenaCard(row, i)
+      c.unit = nil
+      c.float:SetText("")
+      c.floatT = 0
+    end
+  end
+  arena.root:Show()
+end
+
+buildArena = function()
+  local root = CreateFrame("Frame", nil, frame)
+  arena.root = root
+  root:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -39)
+  root:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+  root:SetFrameStrata("FULLSCREEN_DIALOG")
+  root:EnableMouse(true)
+  local bg = root:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints(root)
+  bg:SetTexture(WHITE)
+  bg:SetVertexColor(0.04, 0.04, 0.07, 1)
+
+  arena.enemyLabel = Text(root, "ENEMY WARBAND", 12, C.muted, 400)
+  arena.enemyLabel:SetPoint("TOPLEFT", root, "TOPLEFT", 20, -8)
+  local you = Text(root, "YOUR BOARD", 12, C.accent, 200)
+  you:SetPoint("TOPLEFT", root, "TOPLEFT", 20, -352)
+
+  local x0 = (W - 2 - (FBB.MAX_BOARD * CARD_W + (FBB.MAX_BOARD - 1) * GAP)) / 2
+  for i = 1, FBB.MAX_BOARD do
+    local x = x0 + (i - 1) * (CARD_W + GAP)
+    arena.e[i] = newCard(root, x, -26, "board", function() end)
+    arena.p[i] = newCard(root, x, -372, "board", function() end)
+  end
+
+  -- middle band: current action, result, controls, progress
+  local mid = root:CreateTexture(nil, "ARTWORK")
+  mid:SetTexture(WHITE)
+  mid:SetVertexColor(0.09, 0.09, 0.13, 1)
+  mid:SetPoint("TOPLEFT", root, "TOPLEFT", 0, -152)
+  mid:SetPoint("BOTTOMRIGHT", root, "TOPRIGHT", 0, -346)
+  arena.sub = Text(root, "", 11, C.muted, 400, "CENTER")
+  arena.sub:SetPoint("TOP", root, "TOP", 0, -160)
+  arena.note = Text(root, "", 16, C.text, 700, "CENTER")
+  arena.note:SetPoint("TOP", root, "TOP", 0, -186)
+  arena.result = Text(root, "", 40, C.text, 600, "CENTER", "num")
+  arena.result:SetPoint("TOP", root, "TOP", 0, -178)
+  arena.result:Hide()
+
+  arena.skip = UI.Button(root, "Skip", 90, 28, function()
+    if playback and not playback.done then
+      showFrame(playback.frames[#playback.frames], nil)
+      finishPlayback()
+    end
+  end, "default", 12)
+  arena.skip:SetPoint("TOPLEFT", root, "TOPLEFT", 280, -270)
+  arena.speed = UI.Button(root, "Speed x2", 110, 28, function()
+    if not playback then return end
+    local idx = 1
+    for i = 1, #SPEEDS do if SPEEDS[i] == playback.speed then idx = i end end
+    idx = idx % #SPEEDS + 1
+    playback.speed = SPEEDS[idx]
+    FBB_Save = FBB_Save or {}
+    FBB_Save.speed = playback.speed
+    arena.speed:SetLabel("Speed x" .. playback.speed)
+  end, "default", 12)
+  arena.speed:SetPoint("LEFT", arena.skip, "RIGHT", 10, 0)
+  arena.cont = UI.Button(root, "Continue", 160, 34, function() endBattle() end, "success", 14)
+  arena.cont:SetPoint("TOP", root, "TOP", 0, -262)
+  arena.cont:Hide()
+
+  local track = root:CreateTexture(nil, "ARTWORK")
+  track:SetTexture(WHITE)
+  track:SetVertexColor(0.03, 0.03, 0.06, 1)
+  track:SetHeight(4)
+  track:SetPoint("TOPLEFT", root, "TOPLEFT", 20, -334)
+  track:SetPoint("TOPRIGHT", root, "TOPRIGHT", -20, -334)
+  arena.barW = W - 2 - 40
+  arena.bar = root:CreateTexture(nil, "OVERLAY")
+  arena.bar:SetTexture(WHITE)
+  arena.bar:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
+  arena.bar:SetHeight(4)
+  arena.bar:SetWidth(1)
+  arena.bar:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
+
+  root:SetScript("OnUpdate", function(_, elapsed)
+    -- floating numbers fade out
+    for _, row in ipairs({ "e", "p" }) do
+      for i = 1, FBB.MAX_BOARD do
+        local c = arenaCard(row, i)
+        if c.floatT > 0 then
+          c.floatT = c.floatT - elapsed
+          if c.floatT <= 0 then
+            c.float:SetText("")
+          else
+            c.float:SetAlpha(math.min(1, c.floatT / 0.4))
+          end
+        end
+      end
+    end
+    local pb = playback
+    if not pb or pb.done then return end
+    pb.t = pb.t + elapsed * pb.speed
+    while pb.t >= STEP and not pb.done do
+      pb.t = pb.t - STEP
+      pb.i = pb.i + 1
+      if pb.i > #pb.frames then
+        finishPlayback()
+      else
+        showFrame(pb.frames[pb.i], pb.frames[pb.i - 1])
+        arena.bar:SetWidth(math.max(1, arena.barW * pb.i / #pb.frames))
+      end
+    end
+  end)
+  root:SetScript("OnHide", function() if playback then endBattle() end end)
+  root:Hide()
 end
 
 function FBB.Toggle()
@@ -297,4 +1216,13 @@ function FBB.Toggle()
     frame:Show()
     FBB.Refresh()
   end
+end
+
+function FBB.SetScale(n)
+  n = tonumber(n)
+  if not n or n < 0.5 or n > 1.6 then return false, "Scale must be between 0.5 and 1.6." end
+  FBB_Save = FBB_Save or {}
+  FBB_Save.scale = n
+  if frame then frame:SetScale(n) end
+  return true
 end

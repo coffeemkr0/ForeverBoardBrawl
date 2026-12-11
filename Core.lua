@@ -106,6 +106,7 @@ local function baseUnit(name)
   end
   return nil
 end
+FBB.BaseUnit = baseUnit
 
 -- Human-readable keyword text for tooltips and labels.
 function FBB.KeywordText(u)

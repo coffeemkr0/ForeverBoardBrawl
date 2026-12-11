@@ -3,6 +3,34 @@
 FBB = FBB or {}
 
 local MAX_TURNS = 200
+local MAX_FRAMES = 700
+
+-- Replay recording. Every unit in a fight gets a uid so the UI can follow it across snapshots.
+local uidSeq = 0
+local frames = nil
+local function nextUid()
+  uidSeq = uidSeq + 1
+  return uidSeq
+end
+
+local function snap(side)
+  local out = {}
+  for i = 1, #side.units do
+    local u = side.units[i]
+    local c = FBB.copyUnit(u)
+    c.uid = u.uid
+    c.hp = u.hp
+    c.maxhp = u.maxhp
+    out[i] = c
+  end
+  return out
+end
+
+local function record(p, e, atkUid, defUid, note)
+  if frames and #frames < MAX_FRAMES then
+    frames[#frames + 1] = { p = snap(p), e = snap(e), atkUid = atkUid, defUid = defUid, note = note }
+  end
+end
 
 -- Each side is { units = {...}, ptr = n } where ptr is the next unit to attack.
 local function removeAt(sd, idx)
@@ -47,7 +75,7 @@ local function triggerDeathrattle(sd, idx, unit, log)
   if not dr then return end
   if dr.kind == "summon" then
     if #sd.units < FBB.MAX_BOARD then
-      local token = { name = dr.name, atk = dr.atk, hp = dr.hp, maxhp = dr.hp, tier = 1, trait = "Token" }
+      local token = { name = dr.name, atk = dr.atk, hp = dr.hp, maxhp = dr.hp, tier = 1, trait = "Token", uid = nextUid() }
       if idx > #sd.units + 1 then idx = #sd.units + 1 end
       insertAt(sd, idx, token)
       table.insert(log, "  Deathrattle: " .. dr.name .. " (" .. dr.atk .. "/" .. dr.hp .. ") appears.")
@@ -73,6 +101,7 @@ local function handleDeath(sd, idx, unit, log)
     back.shield = false
     back.hp = 1
     back.maxhp = 1
+    back.uid = nextUid()
     if idx > #sd.units + 1 then idx = #sd.units + 1 end
     insertAt(sd, idx, back)
     table.insert(log, "  " .. unit.name .. " is reborn with 1 health.")
@@ -94,6 +123,7 @@ local function startOfCombat(p, e, log)
         table.insert(log, u.name .. " opens fire: " .. u.soc.dmg .. " damage to " .. target.name)
         takeDamage(target, u.soc.dmg, log, false)
         if target.hp <= 0 then handleDeath(theirs, ti, target, log) end
+        record(p, e, u.uid, target.uid, u.name .. " opens fire for " .. u.soc.dmg)
       end
     end
   end
@@ -108,6 +138,13 @@ function FBB.Fight(playerBoard, enemyBoard)
   local p = { units = FBB.WithSynergies(playerBoard), ptr = 1 }
   local e = { units = enemyBoard, ptr = 1 }
   local log = {}
+
+  -- replay: tag every unit, then snapshot the board after each step
+  uidSeq = 0
+  frames = {}
+  for i = 1, #p.units do p.units[i].uid = nextUid() end
+  for i = 1, #e.units do e.units[i].uid = nextUid() end
+  record(p, e, nil, nil, "Battle begins")
 
   startOfCombat(p, e, log)
 
@@ -135,6 +172,7 @@ function FBB.Fight(playerBoard, enemyBoard)
       local defender = def.units[defIdx]
 
       table.insert(log, attacker.name .. " (" .. attacker.atk .. ") hits " .. defender.name .. " (" .. defender.atk .. ")")
+      record(p, e, attacker.uid, defender.uid, attacker.name .. " attacks " .. defender.name)
       local aDmg, dDmg = attacker.atk, defender.atk
       takeDamage(defender, aDmg, log, attacker.poison)
       takeDamage(attacker, dDmg, log, defender.poison)
@@ -146,14 +184,17 @@ function FBB.Fight(playerBoard, enemyBoard)
       if defender.hp <= 0 then handleDeath(def, defIdx, defender, log) end
       if atkDied then
         handleDeath(atk, atkIdx, attacker, log)
+        record(p, e, nil, nil, nil)
         break
       end
+      record(p, e, nil, nil, nil)
     end
 
     pTurn = not pTurn
   end
 
-  local result = { log = log }
+  local result = { log = log, frames = frames }
+  frames = nil
   local pn, en = #p.units, #e.units
   if pn > 0 and en == 0 then
     result.winner = "player"
@@ -178,6 +219,7 @@ function FBB.PlayRound()
   local enemy = FBB.MakeEnemy(s.round)
   local result = FBB.Fight(s.board, enemy)
   result.boss = boss
+  result.round = s.round
 
   if result.winner == "enemy" then
     local dmg = FBB.MaxTierForRound(s.round) + result.survivors
