@@ -15,18 +15,22 @@ FBB.MAX_GOLD = 10
 
 -- Unit pool. tier gates when a unit can show up in the shop. trait drives synergies.
 FBB.UNITS = {
-  { name = "Murloc Tidehunter", atk = 2, hp = 1, tier = 1, trait = "Murloc" },
+  { name = "Murloc Tidehunter", atk = 2, hp = 1, tier = 1, trait = "Murloc",
+    dr = { kind = "summon", name = "Murloc Scout", atk = 1, hp = 1 } },
   { name = "Murloc Warleader",  atk = 3, hp = 3, tier = 2, trait = "Murloc" },
   { name = "Defias Thug",       atk = 2, hp = 2, tier = 1, trait = "Defias" },
-  { name = "Defias Cutpurse",   atk = 3, hp = 1, tier = 1, trait = "Defias" },
-  { name = "Defias Kingpin",    atk = 4, hp = 4, tier = 3, trait = "Defias" },
-  { name = "Kobold Miner",      atk = 1, hp = 3, tier = 1, trait = "Kobold" },
-  { name = "Kobold Geomancer",  atk = 2, hp = 4, tier = 2, trait = "Kobold" },
-  { name = "Gnoll Brute",       atk = 3, hp = 3, tier = 2, trait = "Gnoll" },
-  { name = "Gnoll Warden",      atk = 4, hp = 5, tier = 3, trait = "Gnoll" },
-  { name = "Harvest Golem",     atk = 2, hp = 3, tier = 1, trait = "Construct" },
-  { name = "Gnomish Tinker",    atk = 3, hp = 2, tier = 2, trait = "Construct" },
-  { name = "Fel Golem",         atk = 5, hp = 5, tier = 3, trait = "Construct" },
+  { name = "Defias Cutpurse",   atk = 3, hp = 1, tier = 1, trait = "Defias", shield = true },
+  { name = "Defias Kingpin",    atk = 4, hp = 4, tier = 3, trait = "Defias", shield = true },
+  { name = "Kobold Miner",      atk = 1, hp = 3, tier = 1, trait = "Kobold", taunt = true },
+  { name = "Kobold Geomancer",  atk = 2, hp = 4, tier = 2, trait = "Kobold", taunt = true },
+  { name = "Gnoll Brute",       atk = 3, hp = 3, tier = 2, trait = "Gnoll", taunt = true },
+  { name = "Gnoll Warden",      atk = 4, hp = 5, tier = 3, trait = "Gnoll", taunt = true },
+  { name = "Harvest Golem",     atk = 2, hp = 3, tier = 1, trait = "Construct",
+    dr = { kind = "summon", name = "Damaged Golem", atk = 2, hp = 1 } },
+  { name = "Gnomish Tinker",    atk = 3, hp = 2, tier = 2, trait = "Construct",
+    dr = { kind = "buff", atk = 1, hp = 1 } },
+  { name = "Fel Golem",         atk = 5, hp = 5, tier = 3, trait = "Construct",
+    dr = { kind = "summon", name = "Fel Remnant", atk = 2, hp = 2 } },
 }
 
 -- Same trait on board: 2+ units gives each of them +1/+1, 4+ gives +2/+2.
@@ -35,7 +39,12 @@ FBB.SYNERGY_STEPS = { { need = 4, bonus = 2 }, { need = 2, bonus = 1 } }
 FBB.state = nil
 
 local function copyUnit(u)
-  return { name = u.name, atk = u.atk, hp = u.hp, maxhp = u.hp, tier = u.tier, trait = u.trait, golden = u.golden }
+  local c = { name = u.name, atk = u.atk, hp = u.hp, maxhp = u.hp, tier = u.tier, trait = u.trait,
+              golden = u.golden, taunt = u.taunt, shield = u.shield }
+  if u.dr then
+    c.dr = { kind = u.dr.kind, name = u.dr.name, atk = u.dr.atk, hp = u.dr.hp }
+  end
+  return c
 end
 FBB.copyUnit = copyUnit
 
@@ -44,6 +53,29 @@ local function baseUnit(name)
     if FBB.UNITS[i].name == name then return FBB.UNITS[i] end
   end
   return nil
+end
+
+-- Human-readable keyword text for tooltips and labels.
+function FBB.KeywordText(u)
+  local parts = {}
+  if u.taunt then table.insert(parts, "Taunt: enemies must attack this unit first.") end
+  if u.shield then table.insert(parts, "Divine Shield: ignores the first hit.") end
+  if u.dr then
+    if u.dr.kind == "summon" then
+      table.insert(parts, "Deathrattle: summon a " .. u.dr.atk .. "/" .. u.dr.hp .. " " .. u.dr.name .. ".")
+    elseif u.dr.kind == "buff" then
+      table.insert(parts, "Deathrattle: give your other units +" .. u.dr.atk .. "/+" .. u.dr.hp .. ".")
+    end
+  end
+  return parts
+end
+
+function FBB.KeywordTag(u)
+  local tag = ""
+  if u.taunt then tag = tag .. "T " end
+  if u.shield then tag = tag .. "S " end
+  if u.dr then tag = tag .. "DR " end
+  return tag
 end
 
 -- Hero powers. Once per round. needsTarget powers take a board slot.
@@ -133,6 +165,10 @@ function FBB.TryTriple(name)
   for k = 3, 1, -1 do table.remove(b, idx[k]) end
   local g = copyUnit(base)
   g.golden = true
+  if g.dr then
+    g.dr.atk = g.dr.atk * 2
+    g.dr.hp = g.dr.hp * 2
+  end
   g.atk = atk
   g.hp = hp
   g.maxhp = hp

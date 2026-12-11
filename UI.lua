@@ -13,13 +13,27 @@ local targeting = false
 local function unitLabel(u)
   local prefix = ""
   if u.golden then prefix = "|cffffd100*|r " end
-  return prefix .. u.name .. "\n" .. u.atk .. " / " .. u.hp .. "  [" .. u.trait .. "]"
+  local tags = FBB.KeywordTag(u)
+  if tags == "" then tags = " " end
+  return prefix .. u.name .. "\n" .. u.atk .. " / " .. u.hp .. "  [" .. u.trait .. "]\n|cff99ccff" .. tags .. "|r"
 end
 
-local function makeUnitButton(parent, x, y, onClick)
+-- getUnit() returns the unit currently shown on the button, for the tooltip.
+local function makeUnitButton(parent, x, y, onClick, getUnit)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetWidth(120)
-  b:SetHeight(44)
+  b:SetHeight(56)
+  b:SetScript("OnEnter", function()
+    local u = getUnit()
+    if not u then return end
+    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+    GameTooltip:SetText(u.name .. (u.golden and " (golden)" or ""))
+    GameTooltip:AddLine(u.atk .. " attack / " .. u.hp .. " health  [" .. u.trait .. "]", 1, 1, 1)
+    local kw = FBB.KeywordText(u)
+    for i = 1, table.getn(kw) do GameTooltip:AddLine(kw[i], 0.6, 0.8, 1, 1) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
   b:SetScript("OnClick", onClick)
   return b
@@ -82,7 +96,7 @@ end
 local function build()
   frame = CreateFrame("Frame", "FBBFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
   frame:SetWidth(540)
-  frame:SetHeight(500)
+  frame:SetHeight(540)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   frame:SetMovable(true)
   frame:EnableMouse(true)
@@ -114,17 +128,17 @@ local function build()
       if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err) end
       if golden then DEFAULT_CHAT_FRAME:AddMessage("|cffffd100FBB:|r Triple! " .. golden.name .. " is now golden.") end
       FBB.Refresh()
-    end)
+    end, function() return FBB.state and FBB.state.shop[i] end)
   end
 
   local boardLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  boardLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -140)
+  boardLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -150)
   boardLabel:SetText("Your board (click to sell, shift-click to move left; leftmost attacks first)")
 
   for i = 1, FBB.MAX_BOARD do
     local col = (i - 1) - 4 * math.floor((i - 1) / 4)
     local row = math.floor((i - 1) / 4)
-    boardButtons[i] = makeUnitButton(frame, 24 + col * 124, -158 - row * 50, function()
+    boardButtons[i] = makeUnitButton(frame, 24 + col * 124, -168 - row * 60, function()
       if targeting then
         targeting = false
         local ok, err = FBB.UsePower(i)
@@ -135,12 +149,12 @@ local function build()
         FBB.Sell(i)
       end
       FBB.Refresh()
-    end)
+    end, function() return FBB.state and FBB.state.board[i] end)
   end
 
   local roll = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   roll:SetWidth(100) roll:SetHeight(24)
-  roll:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -266)
+  roll:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -294)
   roll:SetText("Roll (1g)")
   roll:SetScript("OnClick", function()
     if not FBB.state then return end
@@ -169,7 +183,7 @@ local function build()
 
   heroButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   heroButton:SetWidth(150) heroButton:SetHeight(24)
-  heroButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -298)
+  heroButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -324)
   heroButton:SetScript("OnClick", function()
     if not FBB.state then return end
     local nextHero = FBB.state.hero + 1
@@ -209,7 +223,7 @@ local function build()
   heroNote:SetText("Click hero to switch (restarts)")
 
   logText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  logText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -332)
+  logText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -358)
   logText:SetWidth(490)
   logText:SetJustifyH("LEFT")
   logText:SetJustifyV("TOP")

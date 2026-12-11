@@ -4,71 +4,116 @@ FBB = FBB or {}
 
 local MAX_TURNS = 200
 
-local function livingCount(side)
-  return table.getn(side)
+-- Each side is { units = {...}, ptr = n } where ptr is the next unit to attack.
+local function removeAt(sd, idx)
+  table.remove(sd.units, idx)
+  if idx < sd.ptr then sd.ptr = sd.ptr - 1 end
+end
+
+local function insertAt(sd, idx, unit)
+  table.insert(sd.units, idx, unit)
+  if idx < sd.ptr then sd.ptr = sd.ptr + 1 end
+end
+
+-- Taunt: if the defending side has any taunt units, only they can be hit.
+local function pickTarget(units)
+  local taunts = {}
+  for i = 1, table.getn(units) do
+    if units[i].taunt then table.insert(taunts, i) end
+  end
+  if table.getn(taunts) > 0 then
+    return taunts[math.random(1, table.getn(taunts))]
+  end
+  return math.random(1, table.getn(units))
+end
+
+-- Divine Shield eats the first hit that would deal damage.
+local function takeDamage(unit, dmg, log)
+  if dmg > 0 and unit.shield then
+    unit.shield = false
+    table.insert(log, "  " .. unit.name .. "'s Divine Shield pops.")
+    return
+  end
+  unit.hp = unit.hp - dmg
+end
+
+local function triggerDeathrattle(sd, idx, unit, log)
+  local dr = unit.dr
+  if not dr then return end
+  if dr.kind == "summon" then
+    if table.getn(sd.units) < FBB.MAX_BOARD then
+      local token = { name = dr.name, atk = dr.atk, hp = dr.hp, maxhp = dr.hp, tier = 1, trait = "Token" }
+      if idx > table.getn(sd.units) + 1 then idx = table.getn(sd.units) + 1 end
+      insertAt(sd, idx, token)
+      table.insert(log, "  Deathrattle: " .. dr.name .. " (" .. dr.atk .. "/" .. dr.hp .. ") appears.")
+    end
+  elseif dr.kind == "buff" then
+    for i = 1, table.getn(sd.units) do
+      sd.units[i].atk = sd.units[i].atk + dr.atk
+      sd.units[i].hp = sd.units[i].hp + dr.hp
+      sd.units[i].maxhp = sd.units[i].hp
+    end
+    table.insert(log, "  Deathrattle: allies gain +" .. dr.atk .. "/+" .. dr.hp .. ".")
+  end
 end
 
 -- Simulates a fight between two boards. Units attack left to right, alternating sides.
--- Each attacker hits a random living enemy unit and both deal damage to each other.
+-- Each attacker hits a random living enemy (taunt units first) and both deal damage to each other.
 -- Returns result table: { winner = "player"|"enemy"|"draw", survivors = n, log = { ... } }
 function FBB.Fight(playerBoard, enemyBoard)
-  local p = FBB.WithSynergies(playerBoard)
-  local e = enemyBoard
+  local p = { units = FBB.WithSynergies(playerBoard), ptr = 1 }
+  local e = { units = enemyBoard, ptr = 1 }
   local log = {}
-  local pIdx, eIdx = 1, 1
 
   -- The side with more units goes first; coin flip on ties.
   local pTurn
-  if table.getn(p) > table.getn(e) then pTurn = true
-  elseif table.getn(p) < table.getn(e) then pTurn = false
+  if table.getn(p.units) > table.getn(e.units) then pTurn = true
+  elseif table.getn(p.units) < table.getn(e.units) then pTurn = false
   else pTurn = (math.random(1, 2) == 1) end
 
   local turns = 0
-  while livingCount(p) > 0 and livingCount(e) > 0 and turns < MAX_TURNS do
+  while table.getn(p.units) > 0 and table.getn(e.units) > 0 and turns < MAX_TURNS do
     turns = turns + 1
-    local atkSide, defSide, atkIdx
-    if pTurn then atkSide, defSide, atkIdx = p, e, pIdx else atkSide, defSide, atkIdx = e, p, eIdx end
-    if atkIdx > table.getn(atkSide) then atkIdx = 1 end
+    local atk, def
+    if pTurn then atk, def = p, e else atk, def = e, p end
+    if atk.ptr > table.getn(atk.units) then atk.ptr = 1 end
 
-    local attacker = atkSide[atkIdx]
-    local defIdx = math.random(1, table.getn(defSide))
-    local defender = defSide[defIdx]
+    local atkIdx = atk.ptr
+    local attacker = atk.units[atkIdx]
+    local defIdx = pickTarget(def.units)
+    local defender = def.units[defIdx]
 
-    defender.hp = defender.hp - attacker.atk
-    attacker.hp = attacker.hp - defender.atk
     table.insert(log, attacker.name .. " (" .. attacker.atk .. ") hits " .. defender.name .. " (" .. defender.atk .. ")")
+    local aDmg, dDmg = attacker.atk, defender.atk
+    takeDamage(defender, aDmg, log)
+    takeDamage(attacker, dDmg, log)
 
-    local defDied = defender.hp <= 0
     local atkDied = attacker.hp <= 0
-    if defDied then
+    -- A surviving attacker passes the turn to the next unit in line.
+    if not atkDied then atk.ptr = atkIdx + 1 end
+
+    if defender.hp <= 0 then
       table.insert(log, "  " .. defender.name .. " dies.")
-      table.remove(defSide, defIdx)
-      -- keep the defending side's attack pointer on the same unit
-      if pTurn then
-        if defIdx < eIdx then eIdx = eIdx - 1 end
-      else
-        if defIdx < pIdx then pIdx = pIdx - 1 end
-      end
+      removeAt(def, defIdx)
+      triggerDeathrattle(def, defIdx, defender, log)
     end
     if atkDied then
       table.insert(log, "  " .. attacker.name .. " dies.")
-      table.remove(atkSide, atkIdx)
-      -- pointer stays: the next unit slid into this slot
-    else
-      atkIdx = atkIdx + 1
+      removeAt(atk, atkIdx)
+      triggerDeathrattle(atk, atkIdx, attacker, log)
     end
-    if pTurn then pIdx = atkIdx else eIdx = atkIdx end
 
     pTurn = not pTurn
   end
 
   local result = { log = log }
-  if table.getn(p) > 0 and table.getn(e) == 0 then
+  local pn, en = table.getn(p.units), table.getn(e.units)
+  if pn > 0 and en == 0 then
     result.winner = "player"
-    result.survivors = table.getn(p)
-  elseif table.getn(e) > 0 and table.getn(p) == 0 then
+    result.survivors = pn
+  elseif en > 0 and pn == 0 then
     result.winner = "enemy"
-    result.survivors = table.getn(e)
+    result.survivors = en
   else
     result.winner = "draw"
     result.survivors = 0
