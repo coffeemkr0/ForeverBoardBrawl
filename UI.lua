@@ -30,7 +30,7 @@ local function makeUnitButton(parent, x, y, onClick, getUnit)
     GameTooltip:SetText(u.name .. (u.golden and " (golden)" or ""))
     GameTooltip:AddLine(u.atk .. " attack / " .. u.hp .. " health  [" .. u.trait .. "]", 1, 1, 1)
     local kw = FBB.KeywordText(u)
-    for i = 1, table.getn(kw) do GameTooltip:AddLine(kw[i], 0.6, 0.8, 1, 1) end
+    for i = 1, #kw do GameTooltip:AddLine(kw[i], 0.6, 0.8, 1, 1) end
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -89,7 +89,7 @@ end
 function FBB.SetLog(lines)
   if not logText then return end
   local text = ""
-  local n = table.getn(lines)
+  local n = #lines
   local start = 1
   if n > 14 then start = n - 13 end
   for i = start, n do text = text .. lines[i] .. "\n" end
@@ -97,21 +97,37 @@ function FBB.SetLog(lines)
 end
 
 local function build()
-  frame = CreateFrame("Frame", "FBBFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+  frame = CreateFrame("Frame", "FBBFrame", UIParent)
   frame:SetWidth(540)
   frame:SetHeight(540)
+  frame:SetFrameStrata("DIALOG")
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   frame:SetMovable(true)
   frame:EnableMouse(true)
+  frame:SetClampedToScreen(true)
   frame:RegisterForDrag("LeftButton")
-  frame:SetScript("OnDragStart", function(f) (f or this):StartMoving() end)
-  frame:SetScript("OnDragStop", function(f) (f or this):StopMovingOrSizing() end)
-  frame:SetBackdrop({
-    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-    edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-    tile = true, tileSize = 32, edgeSize = 32,
-    insets = { left = 11, right = 12, top = 12, bottom = 11 },
-  })
+  frame:SetScript("OnDragStart", function() frame:StartMoving() end)
+  frame:SetScript("OnDragStop", function() frame:StopMovingOrSizing() end)
+
+  -- Flat dark panel with a 1px border built from textures (the backdrop API differs between clients).
+  local WHITE = "Interface\\Buttons\\WHITE8X8"
+  local bg = frame:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints(frame)
+  bg:SetTexture(WHITE)
+  bg:SetVertexColor(0.07, 0.07, 0.09, 0.95)
+  local function edge(p1, p2, w, h)
+    local t = frame:CreateTexture(nil, "BORDER")
+    t:SetTexture(WHITE)
+    t:SetVertexColor(0.35, 0.35, 0.42, 1)
+    t:SetPoint(p1, frame, p1, 0, 0)
+    t:SetPoint(p2, frame, p2, 0, 0)
+    if w then t:SetWidth(w) end
+    if h then t:SetHeight(h) end
+  end
+  edge("TOPLEFT", "TOPRIGHT", nil, 1)
+  edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
+  edge("TOPLEFT", "BOTTOMLEFT", 1, nil)
+  edge("TOPRIGHT", "BOTTOMRIGHT", 1, nil)
   frame:Hide()
 
   local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
@@ -208,7 +224,7 @@ local function build()
   heroButton:SetScript("OnClick", function()
     if not FBB.state then return end
     local nextHero = FBB.state.hero + 1
-    if nextHero > table.getn(FBB.HEROES) then nextHero = 1 end
+    if nextHero > #FBB.HEROES then nextHero = 1 end
     FBB.SetHero(nextHero)
     targeting = false
     FBB.SetLog({ "New game with " .. FBB.HEROES[nextHero].name .. ": " .. FBB.HEROES[nextHero].desc })

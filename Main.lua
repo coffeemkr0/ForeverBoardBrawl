@@ -44,7 +44,7 @@ SlashCmdList["FBB"] = function(msg)
       local ok, err = FBB.SetHero(n)
       if not ok then say(err) else say("New game as " .. FBB.HEROES[n].name .. ".") end
     else
-      for i = 1, table.getn(FBB.HEROES) do
+      for i = 1, #FBB.HEROES do
         local h = FBB.HEROES[i]
         say(i .. ". " .. h.name .. " - " .. h.power .. " (" .. h.cost .. "g): " .. h.desc)
       end

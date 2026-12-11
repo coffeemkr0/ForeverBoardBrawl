@@ -18,13 +18,13 @@ end
 -- Taunt: if the defending side has any taunt units, only they can be hit.
 local function pickTarget(units)
   local taunts = {}
-  for i = 1, table.getn(units) do
+  for i = 1, #units do
     if units[i].taunt then table.insert(taunts, i) end
   end
-  if table.getn(taunts) > 0 then
-    return taunts[math.random(1, table.getn(taunts))]
+  if #taunts > 0 then
+    return taunts[math.random(1, #taunts)]
   end
-  return math.random(1, table.getn(units))
+  return math.random(1, #units)
 end
 
 -- Divine Shield eats the first hit that would deal damage.
@@ -46,14 +46,14 @@ local function triggerDeathrattle(sd, idx, unit, log)
   local dr = unit.dr
   if not dr then return end
   if dr.kind == "summon" then
-    if table.getn(sd.units) < FBB.MAX_BOARD then
+    if #sd.units < FBB.MAX_BOARD then
       local token = { name = dr.name, atk = dr.atk, hp = dr.hp, maxhp = dr.hp, tier = 1, trait = "Token" }
-      if idx > table.getn(sd.units) + 1 then idx = table.getn(sd.units) + 1 end
+      if idx > #sd.units + 1 then idx = #sd.units + 1 end
       insertAt(sd, idx, token)
       table.insert(log, "  Deathrattle: " .. dr.name .. " (" .. dr.atk .. "/" .. dr.hp .. ") appears.")
     end
   elseif dr.kind == "buff" then
-    for i = 1, table.getn(sd.units) do
+    for i = 1, #sd.units do
       sd.units[i].atk = sd.units[i].atk + dr.atk
       sd.units[i].hp = sd.units[i].hp + dr.hp
       sd.units[i].maxhp = sd.units[i].hp
@@ -67,13 +67,13 @@ local function handleDeath(sd, idx, unit, log)
   table.insert(log, "  " .. unit.name .. " dies.")
   removeAt(sd, idx)
   triggerDeathrattle(sd, idx, unit, log)
-  if unit.reborn and table.getn(sd.units) < FBB.MAX_BOARD then
+  if unit.reborn and #sd.units < FBB.MAX_BOARD then
     local back = FBB.copyUnit(unit)
     back.reborn = false
     back.shield = false
     back.hp = 1
     back.maxhp = 1
-    if idx > table.getn(sd.units) + 1 then idx = table.getn(sd.units) + 1 end
+    if idx > #sd.units + 1 then idx = #sd.units + 1 end
     insertAt(sd, idx, back)
     table.insert(log, "  " .. unit.name .. " is reborn with 1 health.")
   end
@@ -85,11 +85,11 @@ local function startOfCombat(p, e, log)
   for k = 1, 2 do
     local mine, theirs = sides[k][1], sides[k][2]
     local roster = {}
-    for i = 1, table.getn(mine.units) do table.insert(roster, mine.units[i]) end
-    for i = 1, table.getn(roster) do
+    for i = 1, #mine.units do table.insert(roster, mine.units[i]) end
+    for i = 1, #roster do
       local u = roster[i]
-      if u.soc and u.hp > 0 and table.getn(theirs.units) > 0 then
-        local ti = math.random(1, table.getn(theirs.units))
+      if u.soc and u.hp > 0 and #theirs.units > 0 then
+        local ti = math.random(1, #theirs.units)
         local target = theirs.units[ti]
         table.insert(log, u.name .. " opens fire: " .. u.soc.dmg .. " damage to " .. target.name)
         takeDamage(target, u.soc.dmg, log, false)
@@ -113,16 +113,16 @@ function FBB.Fight(playerBoard, enemyBoard)
 
   -- The side with more units goes first; coin flip on ties.
   local pTurn
-  if table.getn(p.units) > table.getn(e.units) then pTurn = true
-  elseif table.getn(p.units) < table.getn(e.units) then pTurn = false
+  if #p.units > #e.units then pTurn = true
+  elseif #p.units < #e.units then pTurn = false
   else pTurn = (math.random(1, 2) == 1) end
 
   local turns = 0
-  while table.getn(p.units) > 0 and table.getn(e.units) > 0 and turns < MAX_TURNS do
+  while #p.units > 0 and #e.units > 0 and turns < MAX_TURNS do
     turns = turns + 1
     local atk, def
     if pTurn then atk, def = p, e else atk, def = e, p end
-    if atk.ptr > table.getn(atk.units) then atk.ptr = 1 end
+    if atk.ptr > #atk.units then atk.ptr = 1 end
 
     local atkIdx = atk.ptr
     local attacker = atk.units[atkIdx]
@@ -130,7 +130,7 @@ function FBB.Fight(playerBoard, enemyBoard)
     if attacker.windfury then swings = 2 end
 
     for swing = 1, swings do
-      if table.getn(def.units) == 0 then break end
+      if #def.units == 0 then break end
       local defIdx = pickTarget(def.units)
       local defender = def.units[defIdx]
 
@@ -154,7 +154,7 @@ function FBB.Fight(playerBoard, enemyBoard)
   end
 
   local result = { log = log }
-  local pn, en = table.getn(p.units), table.getn(e.units)
+  local pn, en = #p.units, #e.units
   if pn > 0 and en == 0 then
     result.winner = "player"
     result.survivors = pn
@@ -172,7 +172,7 @@ end
 function FBB.PlayRound()
   local s = FBB.state
   if s.over then return nil, "The game is over. Type /fbb new to start again." end
-  if table.getn(s.board) == 0 then return nil, "Buy at least one unit before fighting." end
+  if #s.board == 0 then return nil, "Buy at least one unit before fighting." end
 
   local boss = FBB.BossForRound(s.round)
   local enemy = FBB.MakeEnemy(s.round)

@@ -1,6 +1,4 @@
 -- Forever Board Brawl: game state and shop logic (no WoW API calls, so it is testable outside the game)
--- Written to stay compatible with the older Lua 5.0/5.1 used by Vanilla-era clients:
--- uses table.getn instead of #, and no varargs.
 
 FBB = FBB or {}
 
@@ -103,7 +101,7 @@ end
 FBB.copyUnit = copyUnit
 
 local function baseUnit(name)
-  for i = 1, table.getn(FBB.UNITS) do
+  for i = 1, #FBB.UNITS do
     if FBB.UNITS[i].name == name then return FBB.UNITS[i] end
   end
   return nil
@@ -206,11 +204,11 @@ function FBB.RollShop(free)
   s.shop = {}
   local maxTier = FBB.MaxTierForRound(s.round)
   local pool = {}
-  for i = 1, table.getn(FBB.UNITS) do
+  for i = 1, #FBB.UNITS do
     if FBB.UNITS[i].tier <= maxTier then table.insert(pool, FBB.UNITS[i]) end
   end
   for i = 1, FBB.SHOP_SIZE do
-    local pick = pool[math.random(1, table.getn(pool))]
+    local pick = pool[math.random(1, #pool)]
     table.insert(s.shop, copyUnit(pick))
   end
   return true
@@ -220,7 +218,7 @@ end
 local function countCopies(name)
   local n = 0
   local b = FBB.state.board
-  for i = 1, table.getn(b) do
+  for i = 1, #b do
     if b[i].name == name and not b[i].golden then n = n + 1 end
   end
   return n
@@ -232,10 +230,10 @@ end
 function FBB.TryTriple(name)
   local b = FBB.state.board
   local idx = {}
-  for i = 1, table.getn(b) do
+  for i = 1, #b do
     if b[i].name == name and not b[i].golden then table.insert(idx, i) end
   end
-  if table.getn(idx) < 3 then return nil end
+  if #idx < 3 then return nil end
   local base = baseUnit(name)
   local atk = -base.atk
   local hp = -base.hp
@@ -273,11 +271,11 @@ function FBB.TriggerBattlecry(unit)
     return unit.name .. " battlecry: +" .. bc.amount .. " gold."
   elseif bc.kind == "buff" then
     local others = {}
-    for i = 1, table.getn(s.board) do
+    for i = 1, #s.board do
       if s.board[i] ~= unit then table.insert(others, s.board[i]) end
     end
-    if table.getn(others) == 0 then return unit.name .. " battlecry: no other unit to buff." end
-    local t = others[math.random(1, table.getn(others))]
+    if #others == 0 then return unit.name .. " battlecry: no other unit to buff." end
+    local t = others[math.random(1, #others)]
     t.atk = t.atk + bc.atk
     t.hp = t.hp + bc.hp
     t.maxhp = t.hp
@@ -294,7 +292,7 @@ function FBB.Buy(slot)
   if s.haggle then cost = 1 end
   if s.gold < cost then return false, "Not enough gold." end
   -- A full board is fine if this purchase completes a triple.
-  if table.getn(s.board) >= FBB.MAX_BOARD and countCopies(unit.name) < 2 then
+  if #s.board >= FBB.MAX_BOARD and countCopies(unit.name) < 2 then
     return false, "Your board is full."
   end
   s.gold = s.gold - cost
@@ -317,7 +315,7 @@ end
 -- Move a unit to a new position. Position matters: units attack left to right.
 function FBB.Move(from, to)
   local b = FBB.state.board
-  local n = table.getn(b)
+  local n = #b
   if not b[from] or to < 1 or to > n then return false, "Invalid slot." end
   local u = table.remove(b, from)
   table.insert(b, to, u)
@@ -327,18 +325,18 @@ end
 -- Returns a board copy with trait synergies applied. Does not change the real board.
 function FBB.WithSynergies(board)
   local counts = {}
-  for i = 1, table.getn(board) do
+  for i = 1, #board do
     local t = board[i].trait
     counts[t] = (counts[t] or 0) + 1
   end
   local out = {}
-  for i = 1, table.getn(board) do
+  for i = 1, #board do
     local u = copyUnit(board[i])
     u.atk = board[i].atk
     u.hp = board[i].hp
     u.maxhp = board[i].hp
     local c = counts[u.trait] or 0
-    for j = 1, table.getn(FBB.SYNERGY_STEPS) do
+    for j = 1, #FBB.SYNERGY_STEPS do
       local step = FBB.SYNERGY_STEPS[j]
       if c >= step.need then
         u.atk = u.atk + step.bonus
@@ -360,20 +358,20 @@ FBB.BOSS_REWARD = 2
 function FBB.BossForRound(round)
   if round < 5 or round - 5 * math.floor(round / 5) ~= 0 then return nil end
   local i = math.floor(round / 5)
-  if i > table.getn(FBB.BOSSES) then i = table.getn(FBB.BOSSES) end
+  if i > #FBB.BOSSES then i = #FBB.BOSSES end
   return FBB.BOSSES[i]
 end
 
 function FBB.MakeEnemy(round)
   local maxTier = FBB.MaxTierForRound(round)
   local pool = {}
-  for i = 1, table.getn(FBB.UNITS) do
+  for i = 1, #FBB.UNITS do
     if FBB.UNITS[i].tier <= maxTier then table.insert(pool, FBB.UNITS[i]) end
   end
   local count = math.min(FBB.MAX_BOARD, 2 + math.floor(round / 2))
   local enemy = {}
   for i = 1, count do
-    local u = copyUnit(pool[math.random(1, table.getn(pool))])
+    local u = copyUnit(pool[math.random(1, #pool)])
     local bonus = math.floor(round / 4)
     u.atk = u.atk + bonus
     u.hp = u.hp + bonus
@@ -381,7 +379,7 @@ function FBB.MakeEnemy(round)
     table.insert(enemy, u)
   end
   if FBB.BossForRound(round) then
-    for i = 1, table.getn(enemy) do
+    for i = 1, #enemy do
       enemy[i].atk = enemy[i].atk + 2
       enemy[i].hp = enemy[i].hp + 2
       enemy[i].maxhp = enemy[i].hp

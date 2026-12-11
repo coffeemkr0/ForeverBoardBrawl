@@ -65,8 +65,9 @@ Games played, round wins and your best round are saved between sessions in the `
 
 ## Notes
 
-- `## Interface:` in the `.toc` is set to `11200` (Vanilla). Change it to match your client.
-- The code avoids `#` and varargs so it runs on older Lua, but the UI has not been tested in a live client yet.
+- Targets Interface `16001` (the same client as ActionWheels and ReactWheel). If the game still calls it out of date, run `/dump (select(4, GetBuildInfo()))` in game and set `## Interface:` in the `.toc` to that number.
+- The window uses plain textures instead of the backdrop API, and the code uses `#` instead of `table.getn`, to match the other addons.
+- The UI has not been tested in a live client yet.
 
 ## Ideas
 
