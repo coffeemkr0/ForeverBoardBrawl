@@ -595,6 +595,11 @@ def humanoid(c, p):
         bandolier(c, cx, 345)
     if "pauldrons" in acc:
         pauldrons(c, cx, 376)
+    if "banner" in acc:
+        line(c, [(60, 500), (60, 130)], OL, 16)
+        line(c, [(60, 500), (60, 130)], rgba(WOOD), 9)
+        poly(c, [(60, 140), (170, 160), (150, 200), (170, 240), (60, 230)], rgba(p.get("bannercol", (190, 40, 44))), w=5)
+        star(c, 108, 192, 18, 7, 4, rgba(GOLD), ol=False)
     if "monocle" in acc:
         c.d.ellipse([cx + 44 - 34, cy - 20 - 34, cx + 44 + 34, cy - 20 + 34], outline=rgba(GOLD), width=6)
         line(c, [(cx + 44, cy + 14), (cx + 70, cy + 150)], rgba(GOLD), 4)
@@ -1056,7 +1061,114 @@ def token(c, p):
         line(c, [(80, 400), (200, 440)], (190, 196, 206, 255), 10)
 
 
+def elemental(c, p):
+    """living forces: flame sprite, stone servant, storm whirler, magma behemoth, rift walker"""
+    kind = p["kind"]
+    cx, cy = 256, 262
+    if kind == "sprite":
+        c.glow(cx, cy, 170, (255, 140, 50), 0.8)
+        poly(c, [(cx, 70), (cx + 40, 150), (cx + 120, 230), (cx + 130, 340), (cx + 70, 440), (cx, 460), (cx - 70, 440),
+                 (cx - 130, 340), (cx - 120, 230), (cx - 40, 150)], (240, 90, 40, 255))
+        poly(c, [(cx, 150), (cx + 70, 250), (cx + 80, 350), (cx + 40, 430), (cx, 440), (cx - 40, 430), (cx - 80, 350), (cx - 70, 250)],
+             (255, 170, 60, 255), ol=False)
+        poly(c, [(cx, 260), (cx + 40, 340), (cx + 24, 420), (cx, 432), (cx - 24, 420), (cx - 40, 340)], (255, 236, 130, 255), ol=False)
+        for sx in (-1, 1):
+            eye(c, cx + sx * 42, 300, 24, iris=(60, 30, 20), look=(sx * -0.3, 0.2))
+        line(c, [(cx - 36, 372), (cx, 392), (cx + 36, 372)], OL, 8)
+    elif kind == "stone":
+        pts = [(cx - 160, 440), (cx - 190, 300), (cx - 130, 150), (cx - 40, 90), (cx + 60, 100), (cx + 150, 170), (cx + 190, 310),
+               (cx + 150, 440)]
+        poly(c, pts, (130, 124, 118, 255))
+        poly(c, [(cx - 110, 440), (cx - 130, 320), (cx - 70, 200), (cx, 150), (cx + 80, 180), (cx + 120, 320), (cx + 100, 440)],
+             (156, 148, 138, 255), ol=False)
+        for (x0, y0, x1, y1) in ((-120, 200, -60, 260), (80, 160, 130, 230), (-30, 380, 30, 430)):
+            line(c, [(cx + x0, y0), (cx + x1, y1)], (92, 86, 80, 255), 8)
+        for sx in (-1, 1):
+            c.glow(cx + sx * 56, 290, 46, (255, 200, 90), 0.8)
+            ell(c, cx + sx * 56, 290, 24, 18, (255, 226, 130, 255), w=5)
+        poly(c, [(cx - 60, 372), (cx + 60, 372), (cx + 40, 400), (cx - 40, 400)], (60, 54, 52, 255), w=5)
+        ell(c, cx - 100, 150, 40, 18, (90, 150, 70, 255), ol=False)
+    elif kind == "storm":
+        c.glow(cx, cy, 200, (150, 180, 255), 0.7)
+        for (x, y, rx, ry, col) in ((cx - 100, 300, 120, 80, (120, 130, 170)), (cx + 100, 300, 120, 80, (120, 130, 170)),
+                                    (cx, 220, 150, 100, (150, 160, 200)), (cx - 60, 360, 110, 70, (100, 110, 150)),
+                                    (cx + 70, 360, 110, 70, (100, 110, 150))):
+            ell(c, x, y, rx, ry, rgba(col))
+        for sx in (-1, 1):
+            eye(c, cx + sx * 56, 250, 26, iris=(40, 60, 140), glow=(160, 200, 255), look=(sx * -0.3, 0.1))
+        line(c, [(cx - 40, 320), (cx, 334), (cx + 40, 320)], OL, 8)
+        poly(c, [(cx + 20, 360), (cx + 70, 420), (cx + 40, 420), (cx + 90, 500), (cx - 10, 430), (cx + 20, 430)], (255, 238, 110, 255), w=5)
+    elif kind == "magma":
+        pts = [(cx - 190, 450), (cx - 200, 290), (cx - 120, 150), (cx - 40, 110), (cx + 60, 110), (cx + 140, 160), (cx + 200, 290),
+               (cx + 190, 450)]
+        poly(c, pts, (70, 56, 60, 255))
+        for (a, b, d, e2) in ((-120, 200, -60, 330), (60, 160, 110, 290), (-20, 340, 30, 450), (130, 340, 70, 450), (-30, 150, 10, 230)):
+            line(c, [(cx + a, b), (cx + d, e2)], (255, 120, 40, 255), 14)
+            line(c, [(cx + a, b), (cx + d, e2)], (255, 220, 90, 255), 6)
+        horns(c, cx, 150, 110, 120, col=(60, 50, 54))
+        for sx in (-1, 1):
+            c.glow(cx + sx * 66, 270, 50, (255, 130, 40), 0.9)
+            ell(c, cx + sx * 66, 270, 28, 20, (255, 210, 80, 255), w=5)
+        poly(c, [(cx - 70, 370), (cx + 70, 370), (cx + 50, 410), (cx - 50, 410)], (255, 120, 40, 255), w=5)
+        flames(c, cx, 120, 150, 90)
+    elif kind == "rift":
+        c.glow(cx, cy, 210, (170, 90, 255), 0.9)
+        ell(c, cx, cy, 170, 190, (96, 40, 150, 255), w=9)
+        ell(c, cx, cy, 130, 150, (30, 10, 60, 255), ol=False)
+        ell(c, cx, cy, 80, 96, (10, 0, 24, 255), ol=False)
+        for k in range(8):
+            a = k * math.pi / 4
+            poly(c, [(cx + 160 * math.cos(a - .12), cy + 180 * math.sin(a - .12)), (cx + 230 * math.cos(a), cy + 250 * math.sin(a)),
+                     (cx + 160 * math.cos(a + .12), cy + 180 * math.sin(a + .12))], (200, 150, 255, 255), w=4)
+        for sx in (-1, 1):
+            eye(c, cx + sx * 40, cy - 14, 22, iris=(240, 220, 255), white=(255, 255, 255), glow=(220, 170, 255))
+
+
+def spellicon(c, p):
+    """shop spells are drawn as objects, not creatures"""
+    kind = p["kind"]
+    cx, cy = 256, 262
+    if kind == "whetstone":
+        c.glow(cx, cy, 190, (255, 210, 90), 0.5)
+        poly(c, [(110, 380), (350, 330), (400, 400), (160, 450)], (120, 116, 124, 255))
+        poly(c, [(130, 380), (340, 338), (370, 380), (160, 424)], (150, 146, 154, 255), ol=False)
+        sword(c, 270, 330, 400, 130, glow=(255, 220, 120))
+        for (x, y) in ((330, 150), (400, 220), (200, 130), (140, 220)):
+            star(c, x, y, 22, 7, 4, (255, 238, 150, 255), ol=False)
+    elif kind == "meal":
+        c.glow(cx, cy, 190, (255, 170, 80), 0.5)
+        ell(c, 250, 240, 150, 120, (180, 98, 48, 255))
+        ell(c, 230, 220, 100, 70, (216, 130, 64, 255), ol=False)
+        poly(c, [(340, 320), (440, 420), (410, 450), (310, 360)], (240, 232, 214, 255))
+        ell(c, 440, 440, 30, 30, (240, 232, 214, 255))
+        ell(c, 410, 462, 26, 26, (240, 232, 214, 255))
+        for (x, y) in ((140, 130), (330, 120)):
+            star(c, x, y, 18, 6, 4, (120, 255, 150, 255), ol=False)
+    elif kind == "blessing":
+        c.glow(cx, cy, 220, (255, 230, 130), 0.9)
+        for k in range(12):
+            a = k * math.pi / 6
+            line(c, [(cx + 120 * math.cos(a), cy + 120 * math.sin(a)), (cx + 220 * math.cos(a), cy + 220 * math.sin(a))],
+                 (255, 238, 150, 255), 8)
+        shield(c, cx, cy + 10, 128, (80, 130, 220), "cross")
+    elif kind == "stock":
+        c.glow(cx, cy, 180, (140, 220, 255), 0.5)
+        rrect(c, 130, 250, 390, 440, 16, (150, 104, 60, 255))
+        for x in (190, 256, 322):
+            line(c, [(x, 250), (x, 440)], (112, 76, 44, 255), 8)
+        line(c, [(130, 340), (390, 340)], (112, 76, 44, 255), 8)
+        for (x, y, col) in ((170, 200, (255, 120, 120)), (256, 180, (120, 220, 255)), (340, 200, (255, 230, 100))):
+            ell(c, x, y, 30, 30, rgba(col), w=5)
+        for sgn in (1, -1):
+            a0 = 0 if sgn == 1 else math.pi
+            pts = [(cx + 150 * math.cos(a0 + k * 0.12), 140 + 90 * math.sin(a0 + k * 0.12)) for k in range(0, 18)]
+            line(c, pts, (255, 255, 255, 255), 10)
+        poly(c, [(cx + 160, 70), (cx + 210, 110), (cx + 140, 124)], (255, 255, 255, 255), w=4)
+        poly(c, [(cx - 160, 210), (cx - 210, 170), (cx - 140, 156)], (255, 255, 255, 255), w=4)
+
+
 SPECIES = {
+    "elemental": elemental, "spellicon": spellicon,
     "murloc": murloc, "humanoid": humanoid, "kobold": kobold, "gnoll": gnoll, "construct": construct,
     "cannon": cannon, "tank": tank, "spider": spider, "harpy": harpy, "raptor": raptor, "devilsaur": devilsaur,
     "goblin": goblin, "undead": undead, "token": token,
@@ -1073,6 +1185,8 @@ BACKDROPS = {
     "Goblin": ((150, 170, 40), "coins"),
     "Undead": ((96, 70, 150), "mist"),
     "Token": ((100, 100, 110), "rocks"),
+    "Elemental": ((200, 100, 50), "rocks"),
+    "Spell": ((110, 70, 170), "mist"),
 }
 
 # ---------------------------------------------------------------------------
@@ -1135,6 +1249,25 @@ UNITS = {
     "Scourge Necromancer": ("Undead", "undead", dict(acc=["hood", "staff"], glow=(140, 255, 120))),
     "Kel'Thuzad's Revenant": ("Undead", "undead", dict(acc=["flames", "wisps"], glow=(120, 240, 255), bone=(215, 235, 240))),
     "Death Knight Champion": ("Undead", "undead", dict(acc=["darkhelm", "sword"], bone=(190, 200, 215))),
+    # Elemental
+    "Ember Sprite": ("Elemental", "elemental", dict(kind="sprite", bg=((190, 70, 40), "mist"))),
+    "Stone Servant": ("Elemental", "elemental", dict(kind="stone", bg=((120, 110, 90), "rocks"))),
+    "Storm Whirler": ("Elemental", "elemental", dict(kind="storm", bg=((70, 90, 170), "waves"))),
+    "Magma Behemoth": ("Elemental", "elemental", dict(kind="magma", bg=((170, 60, 30), "rocks"))),
+    "Rift Walker": ("Elemental", "elemental", dict(kind="rift", bg=((70, 30, 120), "mist"))),
+    # aura, cleave, magnetic and rare additions to existing families
+    "Howling Gnoll": ("Gnoll", "gnoll", dict(fur=(130, 104, 80), acc=["bone"], bg=((120, 80, 40), "claws"))),
+    "Gnoll Rampager": ("Gnoll", "gnoll", dict(fur=(176, 120, 70), acc=["axe", "spikes", "scar"], bg=((150, 60, 30), "claws"))),
+    "Pack Matriarch": ("Gnoll", "gnoll", dict(fur=(196, 152, 104), mane=(130, 50, 60), acc=["bone", "warpaint", "spikes"], bg=((140, 50, 70), "claws"))),
+    "Bannerman Defias": ("Defias", "humanoid", dict(cloth=(70, 50, 100), coat=(60, 40, 80), mask=RED, acc=["helm", "banner"], bannercol=(110, 50, 170),
+                                                    bg=((90, 60, 150), "stripes"))),
+    "Clockwork Rivet": ("Construct", "construct", dict(metal=(200, 160, 90), eye=(120, 255, 200), acc=["goggles"], scale=0.75)),
+    "Plating Drone": ("Construct", "construct", dict(metal=(120, 140, 170), eye=(255, 120, 60), acc=["antenna"], cyclops=True, scale=0.9)),
+    "Overcharged Coil": ("Construct", "construct", dict(metal=(90, 60, 120), eye=(255, 240, 90), acc=["antenna", "flames"], cyclops=True,
+                                                       bg=((120, 60, 160), "gears"))),
+    "Gilded Magnate": ("Goblin", "goblin", dict(skin=(176, 200, 80), acc=["monocle", "coins", "gchain"], goldteeth=True, bg=((215, 175, 40), "coins"))),
+    "Relic Seeker": ("Kobold", "kobold", dict(fur=(176, 136, 96), acc=["goggles", "crystal"], eyeglow=(255, 230, 120), bg=((190, 150, 50), "rocks"))),
+    "Grave Colossus": ("Undead", "undead", dict(acc=["darkhelm", "shield", "flames"], glow=(120, 255, 130), bone=(170, 190, 170), bg=((60, 90, 70), "mist"))),
     # Tokens
     "Murloc Scout": ("Token", "token", dict(kind="murloc", skin=(80, 170, 170))),
     "Murloc Warrior": ("Token", "token", dict(kind="murloc", skin=(60, 140, 190), acc=["spear"])),
@@ -1142,6 +1275,14 @@ UNITS = {
     "Damaged Golem": ("Token", "token", dict(kind="golem", metal=(140, 130, 110), eye=(255, 200, 60))),
     "Fel Remnant": ("Token", "token", dict(kind="fel")),
     "Spare Parts": ("Token", "token", dict(kind="parts")),
+}
+
+
+SPELLS = {
+    "Whetstone": ("Spell", "spellicon", dict(kind="whetstone")),
+    "Hearty Meal": ("Spell", "spellicon", dict(kind="meal", bg=((170, 100, 50), "mist"))),
+    "Blessing": ("Spell", "spellicon", dict(kind="blessing", bg=((200, 170, 60), "mist"))),
+    "Fresh Stock": ("Spell", "spellicon", dict(kind="stock", bg=((60, 120, 170), "mist"))),
 }
 
 
@@ -1164,6 +1305,7 @@ HEROES = {
                                               hood=False, hair=(40, 30, 30), acc=["tricorn", "eyepatch", "dagger", "coins", "bandolier", "earring"], angry=1)),
 }
 UNITS.update(HEROES)
+UNITS.update(SPELLS)
 
 
 TIERS = {}   # name -> shop tier, filled from Core.lua in main()
@@ -1223,6 +1365,7 @@ def core_names():
     units = re.findall(r'\{ name = "([^"]+)",\s+atk = ', src)
     tokens = re.findall(r'kind = "summon", name = "([^"]+)"', src)
     heroes = re.findall(r'\{ name = "([^"]+)", power = ', src)
+    heroes += re.findall(r'\{ name = "([^"]+)",\s+cost = \d, needsTarget', src)   # shop spells
     for n, t in re.findall(r'\{ name = "([^"]+)",\s+atk = \d+, hp = \d+, tier = (\d)', src):
         TIERS[n] = int(t)
     return units, tokens, heroes
@@ -1238,31 +1381,43 @@ def main():
         print("note: art without a unit:", ", ".join(extra))
 
     names = units + [t for t in tokens if t not in units] + heroes
-    atlas = Image.new("RGBA", (ATLAS, ATLAS), (0, 0, 0, 0))
+    per_page = COLS * COLS
+    pages = []
     index = {}
     for i, name in enumerate(names):
-        col, row = i % COLS, i // COLS
-        atlas.paste(draw_unit(name), (col * CELL, row * CELL))
-        index[name] = (col, row)
+        page, k = divmod(i, per_page)
+        if page == len(pages):
+            pages.append(Image.new("RGBA", (ATLAS, ATLAS), (0, 0, 0, 0)))
+        col, row = k % COLS, k // COLS
+        pages[page].paste(draw_unit(name), (col * CELL, row * CELL))
+        index[name] = (col, row, page + 1)
 
     os.makedirs(os.path.join(ROOT, "Textures"), exist_ok=True)
-    # top-left origin, 32-bit uncompressed TGA, like the other addons' textures
-    atlas.save(os.path.join(ROOT, "Textures", "Units.tga"))
+    paths = []
+    for n, img in enumerate(pages, 1):
+        fname = "Units" if n == 1 else "Units%d" % n
+        # top-left origin, 32-bit uncompressed TGA, like the other addons' textures
+        img.save(os.path.join(ROOT, "Textures", fname + ".tga"))
+        paths.append("Interface\\\\AddOns\\\\ForeverBoardBrawl\\\\Textures\\\\" + fname)
+    for stale in os.listdir(os.path.join(ROOT, "Textures")):
+        m = re.match(r"Units(\d+)\.tga$", stale)
+        if m and int(m.group(1)) > len(pages):
+            os.remove(os.path.join(ROOT, "Textures", stale))
 
     lines = ["-- Generated by scripts/make_art.py. Do not edit by hand.",
              "FBB = FBB or {}",
              "FBB.ART = {",
-             '  atlas = "Interface\\\\AddOns\\\\ForeverBoardBrawl\\\\Textures\\\\Units",',
-             "  cell = %d," % CELL,
-             "  size = %d," % ATLAS,
-             "  index = {"]
+             "  atlases = {"]
+    for pth in paths:
+        lines.append('    "%s",' % pth)
+    lines += ["  },", "  cell = %d," % CELL, "  size = %d," % ATLAS, "  index = {"]
     for name in names:
-        col, row = index[name]
-        lines.append('    ["%s"] = { %d, %d },' % (name.replace('"', '\\"'), col, row))
+        col, row, page = index[name]
+        lines.append('    ["%s"] = { %d, %d, %d },' % (name.replace('"', '\\"'), col, row, page))
     lines += ["  },", "}", ""]
     with open(os.path.join(ROOT, "Art.lua"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
-    print("wrote %d portraits" % len(names))
+    print("wrote %d portraits on %d atlas page(s)" % (len(names), len(pages)))
 
     if "--sheet" in sys.argv:
         os.makedirs(os.path.join(ROOT, "preview"), exist_ok=True)

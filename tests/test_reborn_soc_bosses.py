@@ -27,7 +27,7 @@ local r4 = FBB.Fight({ mk(0,5,{name="Gun",soc={dmg=2}}) }, { mk(0,2,{name="Targe
 eq(string.find(r4.log[1],"Gun opens fire: 2 damage to Target") ~= nil, true, "soc first line")
 eq(r4.winner,"player","soc kills target before combat")
 local r5 = FBB.Fight({ mk(0,5,{name="Gun",soc={dmg=2}}) }, { mk(0,2,{name="Target",shield=true}) })
-eq(count(r5.log,"Divine Shield pops"),1,"soc pops shield"); eq(r5.winner,"draw","target survives")
+eq(count(r5.log,"Divine Shield pops"),1,"soc pops shield"); eq(r5.winner,"player","fatigue ends the stalemate: the 2-health target wears down first")
 -- both sides have SoC; enemy SoC kills a player unit
 local r6 = FBB.Fight({ mk(0,1,{name="Victim"}) }, { mk(0,5,{name="EnemyGun",soc={dmg=3}}) })
 eq(r6.winner,"enemy","enemy soc wins")

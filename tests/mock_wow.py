@@ -297,13 +297,16 @@ def render(path, root_name="FBBFrame"):
             if n["tex"] is None: return
             if "WHITE8X8" in (n["tex"] or ""):
                 d.rectangle([x0, y0, x1 - 1, y1 - 1], fill=col(n["color"]))
-            elif (n["tex"] or "").endswith("Units") and n.get("tc"):
+            elif "\\Textures\\Units" in (n["tex"] or "") and n.get("tc"):
                 global ATLAS
-                if ATLAS is None:
-                    ATLAS = Image.open(ROOT + "Textures/Units.tga").convert("RGBA")
+                if ATLAS is None: ATLAS = {}
+                nm = (n["tex"] or "").split("\\")[-1]
+                if nm not in ATLAS:
+                    ATLAS[nm] = Image.open(ROOT + "Textures/" + nm + ".tga").convert("RGBA")
+                AT = ATLAS[nm]
                 tc = [float(v) for v in n["tc"].values()] if hasattr(n["tc"], "values") else [float(v) for v in n["tc"]]
-                W = ATLAS.size[0]
-                crop = ATLAS.crop((round(tc[0]*W), round(tc[2]*W), round(tc[1]*W), round(tc[3]*W)))
+                W = AT.size[0]
+                crop = AT.crop((round(tc[0]*W), round(tc[2]*W), round(tc[1]*W), round(tc[3]*W)))
                 crop = crop.resize((max(1, int(x1 - x0)), max(1, int(y1 - y0))), Image.LANCZOS)
                 img.paste(crop, (int(x0), int(y0)), crop)
             else:

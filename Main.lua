@@ -7,7 +7,7 @@ local function say(msg)
 end
 
 local function help()
-  say("Commands: /fbb (toggle window), /fbb new, /fbb roll, /fbb buy <n>, /fbb sell <n>, /fbb fight, /fbb hero [n], /fbb power [n], /fbb freeze, /fbb stats, /fbb scale <0.5-1.6>, /fbb anim on|off, /fbb sound on|off, /fbb minimap")
+  say("Commands: /fbb (toggle window), /fbb new, /fbb roll, /fbb buy <n> [slot], /fbb upgrade, /fbb pick <n>, /fbb sell <n>, /fbb fight, /fbb hero [n], /fbb power [n], /fbb freeze, /fbb stats, /fbb scale <0.5-1.6>, /fbb anim on|off, /fbb sound on|off, /fbb minimap")
 end
 
 SLASH_FBB1 = "/fbb"
@@ -35,9 +35,18 @@ SlashCmdList["FBB"] = function(msg)
     local ok, err = FBB.RollShop(false)
     if not ok then say(err) end
   elseif cmd == "buy" and n then
-    local ok, err, golden, bcMsg = FBB.Buy(n)
+    local _, _, _, target = string.find(arg, "^%d+%s+(%d+)")
+    local ok, err, golden, bcMsg = FBB.Buy(n, tonumber(target))
     if not ok then say(err) end
     if bcMsg then say(bcMsg) end
+    if golden then say("Triple! " .. golden.name .. " is now golden.") end
+  elseif cmd == "upgrade" then
+    local ok, err = FBB.UpgradeShop()
+    if not ok then say(err) end
+  elseif cmd == "pick" and n then
+    local ok, err, golden, msg = FBB.PickDiscover(n)
+    if not ok then say(err) end
+    if msg then say(msg) end
     if golden then say("Triple! " .. golden.name .. " is now golden.") end
   elseif cmd == "hero" then
     if n then

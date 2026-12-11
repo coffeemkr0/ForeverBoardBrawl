@@ -25,7 +25,9 @@ Download the latest **ForeverBoardBrawl-x.y.z.zip** from the [latest release](ht
 | `/fbb` | Open or close the game window |
 | `/fbb new` | Start a new game |
 | `/fbb roll` | Reroll the shop (1g) |
-| `/fbb buy <n>` | Buy shop slot n (3g) |
+| `/fbb buy <n> [slot]` | Buy shop slot n (3g, rares 4g). Spells that need a target take a board slot |
+| `/fbb upgrade` | Pay to unlock the next shop tier early |
+| `/fbb pick <n>` | Choose one of the units offered by Discover |
 | `/fbb sell <n>` | Sell board slot n (+1g) |
 | `/fbb fight` | Fight this round's opponent |
 | `/fbb hero [n]` | List heroes, or switch to hero n (restarts the game) |
@@ -44,11 +46,15 @@ The **Fight!** button shows a rough win chance from quick simulated fights. In t
 ## Rules
 
 - 30 health, 7 board slots, 4 shop slots.
-- Same-trait synergy: 2 units of a trait get +1/+1, 4 get +2/+2.
+- Same-trait synergy: 2 units of a trait get +1/+1, 4 get +2/+2, 6 get +3/+3.
+- You choose your hero from three at the start of every game.
 - Losing a round costs health equal to the round tier plus the enemy survivors.
-- Shop tier unlocks every 3 rounds, up to tier 4 at round 10 and tier 5 at round 13. 45 units across 8 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin, Undead).
+- Shop tier unlocks every 3 rounds, up to tier 4 at round 10 and tier 5 at round 13. 60 units across 9 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin, Undead, Elemental).
+- **Upgrade the shop** early with the Upgrade button: it costs 5 to 9 gold, drops by 1 for every round you wait, and the tier unlocks free on schedule anyway.
+- **Rare units** (pink border, 4g) show up in the shop now and then. They are never in enemy warbands.
+- **Spells** can take a shop slot: Whetstone (+2 attack), Hearty Meal (+3 health), Blessing (divine shield) and Fresh Stock (restock the shop). Click a targeted spell, then one of your units.
 - Triples: three plain copies of a unit merge into one golden unit (double base stats plus all buffs). You can buy a third copy even with a full board.
-- Keywords (hover a unit for details, tags show on the card as T, S, W, P, R, SoC, BC, DR):
+- Keywords (hover a unit for details, tags show on the card as T, S, W, P, R, !, B, D, C, A, M):
   - **Taunt (T):** enemies must attack taunt units first.
   - **Divine Shield (S):** ignores the first hit.
   - **Windfury (W):** attacks twice each turn.
@@ -57,7 +63,12 @@ The **Fight!** button shows a rough win chance from quick simulated fights. In t
   - **Start of Combat (SoC):** deals damage to a random enemy before the first attack. Golden units double it.
   - **Battlecry (BC):** fires once when you buy the unit. Gains gold, or buffs a random other unit on your board. Golden units double it.
   - **Deathrattle (DR):** triggers on death. Summons a token in its place, or buffs your other units. Golden units double the effect.
-- Every 5th round is a boss fight (Hogger, Edwin's Lieutenant, ... Ragnaros). Boss boards are +2/+2 with a taunt up front. Beat one for +2 gold next round.
+  - **Cleave (C):** an attack also hits the two units next to its target.
+  - **Aura (A):** at the start of combat, the units next to it get a stat bonus.
+  - **Magnetic (M):** when you buy it with a Construct on your board, it fuses onto the first one and adds its stats and keywords instead of taking a slot.
+  - **Discover:** a battlecry that offers three units to choose from (Relic Seeker).
+- Fatigue: from turn 40 of a fight every unit takes 1, 2, 3... damage each turn, so stalemates end.
+- Every 5th round is a boss fight (Hogger, Edwin's Lieutenant, ... Ragnaros). Boss boards are +2/+2 with a taunt up front, and each boss bends a rule (Hogger gives his whole board taunt, Hakkar's Chosen divine shields, and so on; the rule shows in the arena). Beat one for +2 gold next round.
 - Hero powers, once per round:
   - Warlord Gor'zul, Rally (2g): +1/+1 to a board unit
   - Tinker Sprocketwick, Overclock (1g): +2 attack to a board unit

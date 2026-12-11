@@ -29,9 +29,10 @@ local function artFor(name, full)
   local e = A and A.index and A.index[name]
   if not e then return nil end
   local cs, sz = A.cell, A.size
+  local atlas = A.atlases[e[3] or 1]
   local l, r = e[1] * cs / sz, (e[1] + 1) * cs / sz
-  if full then return A.atlas, l, r, e[2] * cs / sz, (e[2] + 1) * cs / sz end
-  return A.atlas, l, r, (e[2] * cs + ART_V0 * cs) / sz, (e[2] * cs + ART_V1 * cs) / sz
+  if full then return atlas, l, r, e[2] * cs / sz, (e[2] + 1) * cs / sz end
+  return atlas, l, r, (e[2] * cs + ART_V0 * cs) / sz, (e[2] * cs + ART_V1 * cs) / sz
 end
 
 ---------------------------------------------------------------------------
@@ -52,6 +53,7 @@ local C = {
 UI.c = C
 
 -- Card border colour by shop tier.
+local RARE_COLOR = { 0.95, 0.40, 0.95 }
 local TIER_COLOR = {
   { 0.55, 0.57, 0.62 },
   { 0.30, 0.80, 0.42 },
@@ -70,6 +72,8 @@ local TRAITS = {
   Beast     = { color = { 0.46, 0.82, 0.36 }, icon = "Interface\\Icons\\Ability_Hunter_Pet_Raptor" },
   Goblin    = { color = { 0.72, 0.92, 0.22 }, icon = "Interface\\Icons\\INV_Misc_Coin_01" },
   Undead    = { color = { 0.62, 0.46, 0.88 }, icon = "Interface\\Icons\\Spell_Shadow_RaiseDead" },
+  Elemental = { color = { 0.95, 0.52, 0.20 }, icon = "Interface\\Icons\\Spell_Fire_Elemental_Totem" },
+  Spell     = { color = { 0.70, 0.55, 1.00 }, icon = "Interface\\Icons\\INV_Misc_Book_09" },
   Token     = { color = { 0.60, 0.60, 0.66 }, icon = "Interface\\Icons\\INV_Misc_QuestionMark" },
 }
 local function traitInfo(t) return TRAITS[t] or TRAITS.Token end
@@ -85,6 +89,9 @@ local CHIPS = {
   { key = "soc",      text = "!", color = { 0.94, 0.52, 0.16 } },
   { key = "bc",       text = "B", color = { 0.30, 0.56, 1.00 } },
   { key = "dr",       text = "D", color = { 0.82, 0.30, 0.34 } },
+  { key = "cleave",   text = "C", color = { 0.90, 0.40, 0.20 } },
+  { key = "aura",     text = "A", color = { 0.95, 0.85, 0.40 } },
+  { key = "magnetic", text = "M", color = { 0.55, 0.70, 0.95 } },
 }
 local MAX_CHIPS = 5
 
@@ -271,12 +278,19 @@ local function showTooltip(card)
   local tc = TIER_COLOR[u.tier or 1] or TIER_COLOR[1]
   GameTooltip:SetText(u.name .. (u.golden and "  |cffffd100(golden)|r" or ""), tc[1], tc[2], tc[3])
   local ti = traitInfo(u.trait)
-  GameTooltip:AddLine("Tier " .. (u.tier or 1) .. "  -  " .. u.trait, ti.color[1], ti.color[2], ti.color[3])
+  if u.spell then
+    GameTooltip:AddLine("Spell  -  " .. u.cost .. " gold", ti.color[1], ti.color[2], ti.color[3])
+    GameTooltip:AddLine(u.desc, 0.8, 0.9, 1, 1)
+    GameTooltip:AddLine(u.needsTarget and "Click, then click a unit on your board." or "Click to cast.", 0.6, 0.9, 0.6)
+    GameTooltip:Show()
+    return
+  end
+  GameTooltip:AddLine((u.rare and "Rare  -  " or "") .. "Tier " .. (u.tier or 1) .. "  -  " .. u.trait, ti.color[1], ti.color[2], ti.color[3])
   GameTooltip:AddLine(u.atk .. " attack / " .. u.hp .. " health", 1, 1, 1)
   local kw = FBB.KeywordText(u)
   for i = 1, #kw do GameTooltip:AddLine(kw[i], 0.6, 0.8, 1, 1) end
   if card.kind == "shop" then
-    GameTooltip:AddLine("Click to buy for " .. FBB.BUY_COST .. " gold.", 0.6, 0.9, 0.6)
+    GameTooltip:AddLine("Click to buy for " .. (u.rare and FBB.RARE_COST or FBB.BUY_COST) .. " gold.", 0.6, 0.9, 0.6)
   else
     GameTooltip:AddLine("Right-click to sell (+" .. FBB.SELL_VALUE .. "g). Shift-click: move left. Ctrl-click: move right.", 0.7, 0.7, 0.75, 1)
   end
@@ -402,6 +416,12 @@ local function setCard(c, unit, slot, targetable, noflash)
   if unit.golden then
     c.border:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
     c.star:SetText("*")
+  elseif unit.rare then
+    c.border:SetVertexColor(RARE_COLOR[1], RARE_COLOR[2], RARE_COLOR[3], 1)
+    c.star:SetText("")
+  elseif unit.spell then
+    c.border:SetVertexColor(ti.color[1], ti.color[2], ti.color[3], 1)
+    c.star:SetText("")
   else
     c.border:SetVertexColor(tc[1], tc[2], tc[3], 1)
     c.star:SetText("")
@@ -425,6 +445,8 @@ local function setCard(c, unit, slot, targetable, noflash)
   c.name:SetText(unit.name)
   if unit.golden then
     c.name:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+  elseif unit.rare then
+    c.name:SetTextColor(RARE_COLOR[1], RARE_COLOR[2], RARE_COLOR[3])
   else
     c.name:SetTextColor(C.text[1], C.text[2], C.text[3])
   end
@@ -444,6 +466,15 @@ local function setCard(c, unit, slot, targetable, noflash)
     c.chips[i].text:SetText("")
   end
 
+  if unit.spell then
+    c.atkBg:Hide(); c.hpBg:Hide(); c.atk:SetText(""); c.hp:SetText("")
+    for i = 1, MAX_CHIPS do c.chips[i].tex:Hide(); c.chips[i].text:SetText("") end
+    c.foot:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
+    c.foot:SetText("SPELL  " .. unit.cost .. "g")
+    if c.spellSel then c.glow:Show() end
+    if prev ~= unit and not noflash then startFlash(c) end
+    return
+  end
   local base = FBB.BaseUnit and FBB.BaseUnit(unit.name)
   if unit.golden then base = nil end
   c.atkBg:Show(); c.hpBg:Show()
@@ -456,7 +487,11 @@ local function setCard(c, unit, slot, targetable, noflash)
 
   if c.kind == "shop" then
     c.foot:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
-    c.foot:SetText(FBB.BUY_COST .. "g")
+    if unit.rare then
+      c.foot:SetText("RARE  " .. FBB.RARE_COST .. "g")
+    else
+      c.foot:SetText(FBB.BUY_COST .. "g")
+    end
   else
     c.foot:SetTextColor(tc[1], tc[2], tc[3])
     c.foot:SetText("T" .. (unit.tier or 1))
@@ -480,6 +515,9 @@ local hero = {}     -- hero panel widgets
 local syn = { rows = {} }
 local tierBox = {}
 local banner, overRoot, overText, overSub
+local pickRoot, pickCards, heroRoot, heroPanels, upgradeBtn
+local spellSlot = nil     -- shop slot of a spell waiting for a board target
+local heroOffer = nil     -- hero indices on offer at the start of a game
 local actionRoll, actionFreeze, actionFight
 local arena = { p = {}, e = {} }
 local playback = nil
@@ -543,7 +581,7 @@ local function healthColor(frac)
 end
 
 local function setTierBox(s)
-  local t = FBB.MaxTierForRound(s.round)
+  local t = FBB.ShopTier()
   for i = 1, 5 do
     local col = TIER_COLOR[i]
     local on = i <= t
@@ -551,9 +589,15 @@ local function setTierBox(s)
   end
   tierBox.title:SetText("SHOP TIER " .. t)
   if t < 5 then
-    tierBox.sub:SetText("Tier " .. (t + 1) .. " at round " .. (3 * t + 1))
+    local n = FBB.RoundsToFreeTier()
+    tierBox.sub:SetText("Tier " .. (t + 1) .. " free in " .. n .. (n == 1 and " round" or " rounds"))
+    local cost = FBB.UpgradeCost()
+    upgradeBtn:SetLabel("Upgrade  " .. cost .. "g")
+    upgradeBtn:SetDisabled(s.over or s.gold < cost)
   else
     tierBox.sub:SetText("Maximum tier")
+    upgradeBtn:SetLabel("Max tier")
+    upgradeBtn:SetDisabled(true)
   end
 end
 
@@ -621,9 +665,13 @@ function FBB.Refresh()
   stat.best.value:SetText(best and tostring(best) or "-")
 
   -- shop and board
-  for i = 1, FBB.SHOP_SIZE do setCard(shopCards[i], s.shop[i], i, false) end
+  if spellSlot and not (s.shop[spellSlot] and s.shop[spellSlot].spell) then spellSlot = nil end
+  for i = 1, FBB.SHOP_SIZE do
+    shopCards[i].spellSel = (spellSlot == i)
+    setCard(shopCards[i], s.shop[i], i, false)
+  end
   local h = FBB.HEROES[s.hero]
-  local targetable = targeting and h.needsTarget
+  local targetable = (targeting and h.needsTarget) or spellSlot ~= nil
   for i = 1, FBB.MAX_BOARD do setCard(boardCards[i], s.board[i], i, targetable) end
 
   setTierBox(s)
@@ -681,6 +729,29 @@ function FBB.Refresh()
     actionFight:SetLabel(label)
   end
 
+  -- discover and hero pick overlays
+  if s.discover and not s.over then
+    for i = 1, 3 do setCard(pickCards[i], s.discover.options[i], nil, false, true) end
+    pickRoot.sub:SetText(s.discover.source and ("From " .. s.discover.source .. ". The others are lost.") or "")
+    pickRoot:Show()
+  else
+    pickRoot:Hide()
+  end
+  if heroOffer then
+    for i = 1, 3 do
+      local hp = heroPanels[i]
+      local hh = FBB.HEROES[heroOffer[i]]
+      local tex, l, r, t, b = artFor(hh.name, true)
+      if tex then hp.portrait:SetTexture(tex); hp.portrait:SetTexCoord(l, r, t, b); hp.portrait:SetVertexColor(1, 1, 1, 1) end
+      hp.name:SetText(hh.name)
+      hp.power:SetText(hh.power .. "  (" .. (hh.cost == 0 and "free" or (hh.cost .. "g")) .. ")")
+      hp.desc:SetText(hh.desc)
+    end
+    heroRoot:Show()
+  else
+    heroRoot:Hide()
+  end
+
   -- game over overlay
   if s.over then
     overText:SetText("GAME OVER")
@@ -697,6 +768,22 @@ end
 -- Actions
 ---------------------------------------------------------------------------
 local function doBuy(i)
+  local unit = FBB.state.shop[i]
+  if unit and unit.spell and unit.needsTarget then
+    if spellSlot == i then
+      spellSlot = nil
+    elseif #FBB.state.board == 0 then
+      FBB.Notify("You need a unit on your board to target.", true)
+    elseif FBB.state.gold < unit.cost then
+      FBB.Notify("Not enough gold.", true)
+    else
+      spellSlot = i
+      targeting = false
+      FBB.Notify(unit.name .. ": click one of your units.")
+    end
+    FBB.Refresh()
+    return
+  end
   local ok, err, golden, bcMsg = FBB.Buy(i)
   if not ok then FBB.Notify(err, true) elseif FBB.PlaySfx then FBB.PlaySfx(golden and "win" or "coin") end
   if bcMsg then FBB.Notify(bcMsg) end
@@ -707,8 +794,34 @@ local function doBuy(i)
   FBB.Refresh()
 end
 
+local function doPick(i)
+  local ok, err, golden, msg = FBB.PickDiscover(i)
+  if not ok then FBB.Notify(err, true) elseif FBB.PlaySfx then FBB.PlaySfx(golden and "win" or "coin") end
+  if msg then FBB.Notify(msg) end
+  if golden then
+    FBB.Notify("Triple! " .. golden.name .. " is now golden.")
+    showBanner("TRIPLE!", C.gold)
+  end
+  FBB.Refresh()
+end
+
+local function doUpgrade()
+  local ok, err = FBB.UpgradeShop()
+  if not ok then FBB.Notify(err, true) elseif FBB.PlaySfx then FBB.PlaySfx("coin") end
+  FBB.Refresh()
+end
+
 local function doBoardClick(i, button)
   local s = FBB.state
+  if spellSlot then
+    local slot = spellSlot
+    spellSlot = nil
+    local ok, err, golden, msg = FBB.Buy(slot, i)
+    if not ok then FBB.Notify(err, true) elseif FBB.PlaySfx then FBB.PlaySfx("coin") end
+    if msg then FBB.Notify(msg) end
+    FBB.Refresh()
+    return
+  end
   if targeting then
     targeting = false
     local ok, err = FBB.UsePower(i)
@@ -732,6 +845,7 @@ local function doPower()
   local h = FBB.HEROES[s.hero]
   if h.needsTarget then
     targeting = not targeting
+    spellSlot = nil
   else
     local ok, err = FBB.UsePower(nil)
     if not ok then FBB.Notify(err, true) end
@@ -765,7 +879,7 @@ function FBB.DoFight()
     return
   end
   local lines = {}
-  if result.boss then lines[#lines + 1] = "|cffff8800Boss round: " .. result.boss .. "!|r" end
+  if result.boss then lines[#lines + 1] = "|cffff8800Boss round: " .. result.boss .. "! " .. (result.bossRule or "") .. "|r" end
   for i = 1, #result.log do lines[#lines + 1] = result.log[i] end
   if result.winner == "player" then
     lines[#lines + 1] = "|cff55ff77You win the round!|r"
@@ -788,8 +902,20 @@ end
 
 local function newGame(heroIdx)
   targeting = false
+  spellSlot = nil
   FBB.NewGame(heroIdx)
   FBB.SetLog({})
+  heroOffer = (not heroIdx) and FBB.HeroOffer(3) or nil
+  FBB.Refresh()
+end
+
+local function chooseHero(i)
+  local idx = heroOffer and heroOffer[i]
+  heroOffer = nil
+  if idx then
+    FBB.SetHero(idx)
+    FBB.SetLog({ FBB.HEROES[idx].name .. ": " .. FBB.HEROES[idx].desc })
+  end
   FBB.Refresh()
 end
 
@@ -801,6 +927,8 @@ local function cycleHero(dir)
   if idx < 1 then idx = n end
   FBB.SetHero(idx)
   targeting = false
+  spellSlot = nil
+  heroOffer = nil
   FBB.SetLog({ FBB.HEROES[idx].name .. ": " .. FBB.HEROES[idx].desc })
   FBB.Refresh()
 end
@@ -920,8 +1048,13 @@ local function build()
   tierBox.sub = Text(tb, "", 10, C.muted, CARD_W - 10, "CENTER")
   tierBox.sub:SetPoint("TOP", tb, "TOP", 0, -48)
   tierBox.sub:SetHeight(24)
-  local legend = Text(tb, "T taunt   S shield\nW windfury P poison\nR reborn  ! start\nB battlecry D death", 8, C.muted, CARD_W - 6, "CENTER")
+  upgradeBtn = UI.Button(tb, "Upgrade", CARD_W - 14, 22, function() doUpgrade() end, "primary", 11)
+  upgradeBtn:SetPoint("TOP", tb, "TOP", 0, -72)
+  tip(upgradeBtn, "Upgrade the shop", "Pay gold to unlock the next shop tier early. The price drops by 1 every round you wait, and the tier unlocks free on its own schedule.")
+  local legend = Text(tb, "hover for card key", 8, C.muted, CARD_W - 6, "CENTER")
   legend:SetPoint("BOTTOM", tb, "BOTTOM", 0, 6)
+  tb:EnableMouse(true)
+  tip(tb, "Card key", "T taunt   S divine shield   W windfury\nP poisonous   R reborn   ! start of combat\nB battlecry   D deathrattle\nC cleave   A aura   M magnetic\nRare cards (pink) cost 4 gold. Spells cast when bought.")
 
   -- action bar
   actionRoll = UI.Button(frame, "Roll  (" .. FBB.ROLL_COST .. "g)", 110, 32, function()
@@ -987,7 +1120,7 @@ local function build()
   -- synergies
   local sp = Panel(frame, SIDE_X, -248, SIDE_W, 138, C.panel)
   label(sp, "SYNERGIES", 10, -8, 100, C.muted, 9)
-  label(sp, "2 of a trait: +1/+1    4: +2/+2", 100, -8, 170, C.muted, 9)
+  label(sp, "2: +1/+1   4: +2/+2   6: +3/+3", 100, -8, 170, C.muted, 9)
   for i = 1, 7 do
     local y = -24 - (i - 1) * 16
     local row = {}
@@ -1059,6 +1192,56 @@ local function build()
   local again = UI.Button(overRoot, "Play again", 160, 36, function() newGame(nil) end, "success", 14)
   again:SetPoint("CENTER", overRoot, "CENTER", 0, -64)
   overRoot:Hide()
+
+  -- discover overlay: sits over the shop row
+  pickRoot = Panel(frame, PAD, -96, 4 * CARD_W + 3 * GAP, CARD_H + 28, { 0.05, 0.06, 0.10, 1 })
+  pickRoot:SetFrameStrata("FULLSCREEN_DIALOG")
+  pickRoot:EnableMouse(true)
+  local pt = Text(pickRoot, "DISCOVER  -  choose one", 12, C.gold, 300)
+  pt:SetPoint("TOPLEFT", pickRoot, "TOPLEFT", 8, -6)
+  pickRoot.sub = Text(pickRoot, "", 9, C.muted, 400, "RIGHT")
+  pickRoot.sub:SetPoint("TOPRIGHT", pickRoot, "TOPRIGHT", -8, -8)
+  pickCards = {}
+  for i = 1, 3 do
+    pickCards[i] = newCard(pickRoot, 8 + (i - 1) * (CARD_W + GAP) + 24, -24, "pick", function() doPick(i) end)
+  end
+  pickRoot:Hide()
+
+  -- hero choice overlay
+  heroRoot = CreateFrame("Frame", nil, frame)
+  heroRoot:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -39)
+  heroRoot:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+  heroRoot:SetFrameStrata("FULLSCREEN_DIALOG")
+  heroRoot:EnableMouse(true)
+  local hdim = heroRoot:CreateTexture(nil, "BACKGROUND")
+  hdim:SetAllPoints(heroRoot)
+  hdim:SetTexture(WHITE)
+  hdim:SetVertexColor(0.03, 0.03, 0.06, 0.96)
+  local ht = Text(heroRoot, "CHOOSE YOUR HERO", 22, C.accent, 400, "CENTER", "num")
+  ht:SetPoint("TOP", heroRoot, "TOP", 0, -50)
+  heroPanels = {}
+  local PW, PH, PG = 210, 280, 14
+  local px0 = (W - 2 - (3 * PW + 2 * PG)) / 2
+  for i = 1, 3 do
+    local hp = Panel(heroRoot, px0 + (i - 1) * (PW + PG), -110, PW, PH, C.panel)
+    hp.portrait = hp:CreateTexture(nil, "ARTWORK")
+    hp.portrait:SetWidth(96)
+    hp.portrait:SetHeight(96)
+    hp.portrait:SetPoint("TOP", hp, "TOP", 0, -12)
+    hp.portrait:SetTexture(WHITE)
+    hp.name = Text(hp, "", 15, C.accent, PW - 16, "CENTER")
+    hp.name:SetPoint("TOP", hp, "TOP", 0, -118)
+    hp.power = Text(hp, "", 12, C.gold, PW - 16, "CENTER")
+    hp.power:SetPoint("TOP", hp, "TOP", 0, -140)
+    hp.desc = Text(hp, "", 11, C.text, PW - 24, "CENTER")
+    hp.desc:SetPoint("TOP", hp, "TOP", 0, -164)
+    hp.desc:SetHeight(50)
+    hp.desc:SetJustifyV("TOP")
+    local b = UI.Button(hp, "Choose", PW - 40, 28, function() chooseHero(i) end, "success", 13)
+    b:SetPoint("BOTTOM", hp, "BOTTOM", 0, 12)
+    heroPanels[i] = hp
+  end
+  heroRoot:Hide()
 
   buildArena()
   frame:SetScript("OnHide", function() if playback then endBattle() end end)
@@ -1402,7 +1585,7 @@ startBattle = function(result, lines)
   arena.recap1:SetText(""); arena.recap2:SetText("")
   arena.speed:SetLabel("Speed x" .. playback.speed)
   arena.sub:SetText("ROUND " .. (result.round or ""))
-  arena.enemyLabel:SetText(result.boss and ("BOSS  -  " .. result.boss) or "ENEMY WARBAND")
+  arena.enemyLabel:SetText(result.boss and ("BOSS  -  " .. result.boss .. (result.bossRule and ("   " .. result.bossRule) or "")) or "ENEMY WARBAND")
   arena.enemyLabel:SetTextColor(result.boss and 1 or C.muted[1], result.boss and 0.55 or C.muted[2], result.boss and 0.1 or C.muted[3])
   arena.bar:SetWidth(1)
   arena.hist = {}
@@ -1435,7 +1618,7 @@ buildArena = function()
   bg:SetTexture(WHITE)
   bg:SetVertexColor(0.04, 0.04, 0.07, 1)
 
-  arena.enemyLabel = Text(root, "ENEMY WARBAND", 12, C.muted, 400)
+  arena.enemyLabel = Text(root, "ENEMY WARBAND", 12, C.muted, 700)
   arena.enemyLabel:SetPoint("TOPLEFT", root, "TOPLEFT", 20, -8)
   local you = Text(root, "YOUR BOARD", 12, C.accent, 200)
   you:SetPoint("TOPLEFT", root, "TOPLEFT", 20, -352)
@@ -1659,7 +1842,7 @@ end
 
 function FBB.Toggle()
   if not frame then build() end
-  if not FBB.state then FBB.NewGame() end
+  if not FBB.state then FBB.NewGame(); heroOffer = FBB.HeroOffer(3) end
   if frame:IsShown() then
     frame:Hide()
   else

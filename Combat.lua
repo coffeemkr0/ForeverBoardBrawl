@@ -3,6 +3,7 @@
 FBB = FBB or {}
 
 local MAX_TURNS = 200
+local FATIGUE_START = 40   -- after this many attacks every unit starts taking growing damage, so stalemates end
 local MAX_FRAMES = 700
 
 -- Replay recording. Every unit in a fight gets a uid so the UI can follow it across snapshots.
@@ -141,6 +142,30 @@ local function handleDeath(sd, idx, unit, log)
   end
 end
 
+-- Aura units buff the units next to them when combat starts (positions as they stand then).
+local function applyAuras(sd, log)
+  local base = {}
+  for i = 1, #sd.units do base[i] = sd.units[i] end
+  for i = 1, #base do
+    local a = base[i].aura
+    if a then
+      local names = {}
+      for _, j in ipairs({ i - 1, i + 1 }) do
+        local t = base[j]
+        if t then
+          t.atk = t.atk + a.atk
+          t.hp = t.hp + a.hp
+          t.maxhp = t.hp
+          names[#names + 1] = t.name
+        end
+      end
+      if #names > 0 then
+        table.insert(log, base[i].name .. " aura: +" .. a.atk .. "/+" .. a.hp .. " to " .. table.concat(names, " and ") .. ".")
+      end
+    end
+  end
+end
+
 -- Start of combat: player units fire first, left to right, then the enemy's.
 local function startOfCombat(p, e, log)
   local sides = { { p, e }, { e, p } }
@@ -180,6 +205,8 @@ function FBB.Fight(playerBoard, enemyBoard, quiet)
   stats, sideOf, deaths = {}, {}, { p = 0, e = 0 }
   for i = 1, #p.units do p.units[i].uid = nextUid(); sideOf[p.units[i].uid] = "p" end
   for i = 1, #e.units do e.units[i].uid = nextUid(); sideOf[e.units[i].uid] = "e" end
+  applyAuras(p, log)
+  applyAuras(e, log)
   record(p, e, nil, nil, "Battle begins")
 
   startOfCombat(p, e, log)
@@ -214,13 +241,29 @@ function FBB.Fight(playerBoard, enemyBoard, quiet)
       record(p, e, attacker.uid, defender.uid, who .. " attacks " .. vs, nil, "attack")
       local mark = #log
       takeDamage(defender, aDmg, log, attacker.poison, attacker)
+      local victims = { { defIdx, defender } }
+      if attacker.cleave then
+        local hit = {}
+        for _, j in ipairs({ defIdx - 1, defIdx + 1 }) do
+          local t = def.units[j]
+          if t then
+            takeDamage(t, aDmg, log, attacker.poison, attacker)
+            victims[#victims + 1] = { j, t }
+            hit[#hit + 1] = t.name
+          end
+        end
+        if #hit > 0 then table.insert(log, "  Cleave also hits " .. table.concat(hit, " and ") .. ".") end
+      end
       takeDamage(attacker, dDmg, log, defender.poison, defender)
 
       local atkDied = attacker.hp <= 0
       -- A surviving attacker passes the turn to the next unit in line.
       if not atkDied then atk.ptr = atkIdx + 1 end
 
-      if defender.hp <= 0 then handleDeath(def, defIdx, defender, log) end
+      table.sort(victims, function(x, y) return x[1] > y[1] end)   -- highest slot first so earlier slots keep their index
+      for _, v in ipairs(victims) do
+        if v[2].hp <= 0 then handleDeath(def, v[1], v[2], log) end
+      end
       if atkDied then handleDeath(atk, atkIdx, attacker, log) end
       local head = attacker.name .. " deals " .. aDmg .. ", " .. defender.name .. " deals " .. dDmg .. " back"
       record(p, e, attacker.uid, defender.uid, head, events(log, mark), "result")
@@ -228,6 +271,20 @@ function FBB.Fight(playerBoard, enemyBoard, quiet)
     end
 
     pTurn = not pTurn
+
+    -- fatigue: a long fight wears everything down until someone is left standing
+    if turns >= FATIGUE_START and #p.units > 0 and #e.units > 0 then
+      local dmg = turns - FATIGUE_START + 1
+      local mark = #log
+      table.insert(log, "Fatigue: every unit takes " .. dmg .. " damage.")
+      for _, sd in ipairs({ p, e }) do
+        for _, u in ipairs(sd.units) do u.hp = u.hp - dmg; addStat(u, "taken", dmg) end
+        for i = #sd.units, 1, -1 do
+          if sd.units[i].hp <= 0 then handleDeath(sd, i, sd.units[i], log) end
+        end
+      end
+      record(p, e, nil, nil, "Fatigue: every unit takes " .. dmg .. " damage", events(log, mark + 1), "fatigue")
+    end
   end
 
   local result = { log = log, frames = frames }
@@ -264,11 +321,13 @@ function FBB.PlayRound()
   local s = FBB.state
   if s.over then return nil, "The game is over. Type /fbb new to start again." end
   if #s.board == 0 then return nil, "Buy at least one unit before fighting." end
+  if s.discover then return nil, "Choose one of the discovered units first." end
 
   local boss = FBB.BossForRound(s.round)
   local enemy = FBB.MakeEnemy(s.round)
   local result = FBB.Fight(s.board, enemy)
   result.boss = boss
+  result.bossRule = boss and FBB.BossRule(s.round) or nil
   result.round = s.round
 
   if result.winner == "enemy" then

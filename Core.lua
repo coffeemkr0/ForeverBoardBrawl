@@ -76,17 +76,56 @@ FBB.UNITS = {
   { name = "Elder Broodmother", atk = 5, hp = 5, tier = 4, trait = "Beast", poison = true, windfury = true },
   { name = "Goblin Tycoon",     atk = 3, hp = 6, tier = 4, trait = "Goblin", shield = true,
     bc = { kind = "gold", amount = 2 } },
+  -- Elementals
+  { name = "Ember Sprite",      atk = 2, hp = 1, tier = 1, trait = "Elemental", soc = { dmg = 1 } },
+  { name = "Stone Servant",     atk = 3, hp = 4, tier = 2, trait = "Elemental", taunt = true },
+  { name = "Storm Whirler",     atk = 3, hp = 3, tier = 3, trait = "Elemental", windfury = true },
+  { name = "Magma Behemoth",    atk = 6, hp = 6, tier = 4, trait = "Elemental", cleave = true },
+  -- Aura units buff their neighbours when combat starts; cleave units also hit the targets beside the one they attack
+  { name = "Howling Gnoll",     atk = 2, hp = 3, tier = 2, trait = "Gnoll", aura = { atk = 1, hp = 0 } },
+  { name = "Bannerman Defias",  atk = 3, hp = 3, tier = 3, trait = "Defias", aura = { atk = 1, hp = 1 } },
+  { name = "Gnoll Rampager",    atk = 6, hp = 5, tier = 4, trait = "Gnoll", cleave = true },
+  -- Magnetic: bought while you have a Construct, they fuse onto it instead of taking a slot
+  { name = "Clockwork Rivet",   atk = 2, hp = 2, tier = 2, trait = "Construct", magnetic = { atk = 2, hp = 2 } },
+  { name = "Plating Drone",     atk = 1, hp = 4, tier = 3, trait = "Construct", taunt = true,
+    magnetic = { atk = 1, hp = 4, taunt = true } },
+  { name = "Overcharged Coil",  atk = 3, hp = 3, tier = 4, trait = "Construct", magnetic = { atk = 3, hp = 3, windfury = true } },
+  -- Rares: show up now and then in the shop, cost 4, and are drawn as foil cards
+  { name = "Gilded Magnate",    atk = 2, hp = 3, tier = 2, trait = "Goblin", rare = true, bc = { kind = "gold", amount = 2 } },
+  { name = "Relic Seeker",      atk = 3, hp = 4, tier = 3, trait = "Kobold", rare = true, bc = { kind = "discover" } },
+  { name = "Pack Matriarch",    atk = 4, hp = 4, tier = 3, trait = "Gnoll", rare = true, taunt = true, aura = { atk = 1, hp = 1 } },
+  { name = "Rift Walker",       atk = 6, hp = 4, tier = 4, trait = "Elemental", rare = true, windfury = true, cleave = true },
+  { name = "Grave Colossus",    atk = 6, hp = 7, tier = 4, trait = "Undead", rare = true, reborn = true },
 }
 
--- Same trait on board: 2+ units gives each of them +1/+1, 4+ gives +2/+2.
-FBB.SYNERGY_STEPS = { { need = 4, bonus = 2 }, { need = 2, bonus = 1 } }
+-- Spells are bought from the shop like units but are used right away (some need a board unit as a target).
+FBB.SPELLS = {
+  { name = "Whetstone",    cost = 2, needsTarget = true,  desc = "Give a board unit +2 attack." },
+  { name = "Hearty Meal",  cost = 2, needsTarget = true,  desc = "Give a board unit +3 health." },
+  { name = "Blessing",     cost = 2, needsTarget = true,  desc = "Give a board unit Divine Shield." },
+  { name = "Fresh Stock",  cost = 1, needsTarget = false, desc = "Replace the shop with a new one." },
+}
+FBB.RARE_COST = 4
+FBB.RARE_CHANCE = 0.10
+FBB.SPELL_CHANCE = 0.40     -- chance a shop holds one spell
+
+FBB.UPGRADE_BASE = { [2] = 5, [3] = 7, [4] = 8, [5] = 9 }   -- cost to reach a tier, before discounts
+
+-- Same trait on board: 2+ units gives each of them +1/+1, 4+ gives +2/+2, 6+ gives +3/+3.
+FBB.SYNERGY_STEPS = { { need = 6, bonus = 3 }, { need = 4, bonus = 2 }, { need = 2, bonus = 1 } }
 
 FBB.state = nil
 
 local function copyUnit(u)
   local c = { name = u.name, atk = u.atk, hp = u.hp, maxhp = u.hp, tier = u.tier, trait = u.trait,
               golden = u.golden, taunt = u.taunt, shield = u.shield,
-              windfury = u.windfury, poison = u.poison, reborn = u.reborn }
+              windfury = u.windfury, poison = u.poison, reborn = u.reborn, cleave = u.cleave, rare = u.rare }
+  if u.aura then c.aura = { atk = u.aura.atk, hp = u.aura.hp } end
+  if u.magnetic then
+    local m = u.magnetic
+    c.magnetic = { atk = m.atk, hp = m.hp, taunt = m.taunt, shield = m.shield, windfury = m.windfury,
+                   poison = m.poison, reborn = m.reborn }
+  end
   if u.dr then
     c.dr = { kind = u.dr.kind, name = u.dr.name, atk = u.dr.atk, hp = u.dr.hp }
   end
@@ -117,8 +156,20 @@ function FBB.KeywordText(u)
   if u.reborn then table.insert(parts, "Reborn: returns once with 1 health after dying.") end
   if u.soc then table.insert(parts, "Start of combat: deal " .. u.soc.dmg .. " damage to a random enemy.") end
   if u.poison then table.insert(parts, "Poisonous: kills any unit it damages.") end
+  if u.cleave then table.insert(parts, "Cleave: also hits the units next to its target.") end
+  if u.aura then
+    table.insert(parts, "Aura: at the start of combat, adjacent allies get +" .. u.aura.atk .. "/+" .. u.aura.hp .. ".")
+  end
+  if u.magnetic then
+    local m = u.magnetic
+    local extra = (m.taunt and " and Taunt" or "") .. (m.shield and " and Divine Shield" or "") .. (m.windfury and " and Windfury" or "")
+      .. (m.poison and " and Poison" or "") .. (m.reborn and " and Reborn" or "")
+    table.insert(parts, "Magnetic: if you have a Construct when you buy this, it fuses onto it (+" .. m.atk .. "/+" .. m.hp .. extra .. ").")
+  end
   if u.bc then
-    if u.bc.kind == "gold" then
+    if u.bc.kind == "discover" then
+      table.insert(parts, "Battlecry: discover a unit of up to one tier higher.")
+    elseif u.bc.kind == "gold" then
       table.insert(parts, "Battlecry: gain " .. u.bc.amount .. " gold when bought.")
     elseif u.bc.kind == "buff" then
       table.insert(parts, "Battlecry: give a random other unit +" .. u.bc.atk .. "/+" .. u.bc.hp .. " when bought.")
@@ -142,6 +193,9 @@ function FBB.KeywordTag(u)
   if u.reborn then tag = tag .. "R " end
   if u.soc then tag = tag .. "SoC " end
   if u.poison then tag = tag .. "P " end
+  if u.cleave then tag = tag .. "C " end
+  if u.aura then tag = tag .. "A " end
+  if u.magnetic then tag = tag .. "M " end
   if u.bc then tag = tag .. "BC " end
   if u.dr then tag = tag .. "DR " end
   return tag
@@ -180,6 +234,7 @@ function FBB.NewGame(heroIdx)
     health = FBB.START_HEALTH,
     gold = FBB.BASE_GOLD,
     shopTier = 1,
+    upDiscount = 0,
     shop = {},
     board = {},
     over = false,
@@ -196,21 +251,81 @@ function FBB.MaxTierForRound(round)
   return t
 end
 
+-- The tier the shop is selling from: the round's natural tier, or higher if you paid to upgrade.
+function FBB.ShopTier()
+  local s = FBB.state
+  return math.max(s.shopTier or 1, FBB.MaxTierForRound(s.round))
+end
+
+-- Gold cost to upgrade the shop one tier now (cheaper by 1 for every round since the last upgrade). nil at max tier.
+function FBB.UpgradeCost()
+  local s = FBB.state
+  local nxt = FBB.ShopTier() + 1
+  local base = FBB.UPGRADE_BASE[nxt]
+  if not base then return nil end
+  return math.max(0, base - (s.upDiscount or 0))
+end
+
+-- Rounds until the next tier unlocks for free.
+function FBB.RoundsToFreeTier()
+  local s = FBB.state
+  local t = FBB.ShopTier()
+  if t >= 5 then return nil end
+  return math.max(1, 3 * t + 1 - s.round)
+end
+
+local function pending()
+  local s = FBB.state
+  if s.discover then return "Choose one of the discovered units first." end
+  return nil
+end
+FBB.Pending = pending
+
+function FBB.UpgradeShop()
+  local s = FBB.state
+  if s.over then return false, "The game is over." end
+  local p = pending()
+  if p then return false, p end
+  local cost = FBB.UpgradeCost()
+  if not cost then return false, "The shop is already at the highest tier." end
+  if s.gold < cost then return false, "Not enough gold to upgrade (" .. cost .. ")." end
+  s.gold = s.gold - cost
+  s.shopTier = FBB.ShopTier() + 1
+  s.upDiscount = 0
+  return true
+end
+
 function FBB.RollShop(free)
   local s = FBB.state
   if not free then
+    local p = pending()
+    if p then return false, p end
     if s.gold < FBB.ROLL_COST then return false, "Not enough gold to roll." end
     s.gold = s.gold - FBB.ROLL_COST
   end
   s.shop = {}
-  local maxTier = FBB.MaxTierForRound(s.round)
-  local pool = {}
+  local maxTier = FBB.ShopTier()
+  local pool, rares = {}, {}
   for i = 1, #FBB.UNITS do
-    if FBB.UNITS[i].tier <= maxTier then table.insert(pool, FBB.UNITS[i]) end
+    local u = FBB.UNITS[i]
+    if u.tier <= maxTier then
+      if u.rare then table.insert(rares, u) else table.insert(pool, u) end
+    end
   end
   for i = 1, FBB.SHOP_SIZE do
-    local pick = pool[math.random(1, #pool)]
+    local pick
+    if #rares > 0 and math.random() < FBB.RARE_CHANCE then
+      pick = rares[math.random(1, #rares)]
+    else
+      pick = pool[math.random(1, #pool)]
+    end
     table.insert(s.shop, copyUnit(pick))
+  end
+  -- sometimes one slot holds a spell instead
+  if math.random() < FBB.SPELL_CHANCE then
+    local sp = FBB.SPELLS[math.random(1, #FBB.SPELLS)]
+    s.shop[math.random(1, #s.shop)] = { name = sp.name, spell = true, cost = sp.cost, needsTarget = sp.needsTarget,
+                                        desc = sp.desc, tier = 1, trait = "Spell", atk = 0, hp = 0 }
   end
   return true
 end
@@ -267,6 +382,23 @@ function FBB.TriggerBattlecry(unit)
   local bc = unit.bc
   if not bc then return nil end
   local s = FBB.state
+  if bc.kind == "discover" then
+    local maxTier = math.min(5, FBB.ShopTier() + 1)
+    local pool = {}
+    for i = 1, #FBB.UNITS do
+      local u = FBB.UNITS[i]
+      if u.tier <= maxTier and not u.rare then table.insert(pool, u) end
+    end
+    local options = {}
+    for _ = 1, 3 do
+      if #pool == 0 then break end
+      local k = math.random(1, #pool)
+      table.insert(options, copyUnit(pool[k]))
+      table.remove(pool, k)
+    end
+    s.discover = { options = options, source = unit.name }
+    return unit.name .. " battlecry: discover a unit."
+  end
   if bc.kind == "gold" then
     s.gold = s.gold + bc.amount
     return unit.name .. " battlecry: +" .. bc.amount .. " gold."
@@ -285,24 +417,123 @@ function FBB.TriggerBattlecry(unit)
   return nil
 end
 
-function FBB.Buy(slot)
+-- Fuse a magnetic unit onto the first Construct on the board. Returns the Construct, or nil if there is none.
+local function magnetize(unit)
+  local s = FBB.state
+  for i = 1, #s.board do
+    local t = s.board[i]
+    if t.trait == "Construct" and t ~= unit then
+      local m = unit.magnetic
+      t.atk = t.atk + m.atk
+      t.hp = t.hp + m.hp
+      t.maxhp = t.hp
+      if m.taunt then t.taunt = true end
+      if m.shield then t.shield = true end
+      if m.windfury then t.windfury = true end
+      if m.poison then t.poison = true end
+      if m.reborn then t.reborn = true end
+      return t
+    end
+  end
+  return nil
+end
+
+local function hasConstruct()
+  local b = FBB.state.board
+  for i = 1, #b do if b[i].trait == "Construct" then return true end end
+  return false
+end
+
+-- Buy a shop unit. Spells take a board slot as `target` when they need one.
+function FBB.Buy(slot, target)
   local s = FBB.state
   local unit = s.shop[slot]
   if not unit then return false, "No unit in shop slot " .. tostring(slot) .. "." end
-  local cost = FBB.BUY_COST
+  local p = pending()
+  if p then return false, p end
+  if s.over then return false, "The game is over." end
+  if unit.spell then return FBB.CastSpell(slot, target) end
+  local cost = unit.rare and FBB.RARE_COST or FBB.BUY_COST
   if s.haggle then cost = 1 end
   if s.gold < cost then return false, "Not enough gold." end
-  -- A full board is fine if this purchase completes a triple.
-  if #s.board >= FBB.MAX_BOARD and countCopies(unit.name) < 2 then
+  -- A full board is fine if this purchase completes a triple or fuses onto a Construct.
+  if #s.board >= FBB.MAX_BOARD and countCopies(unit.name) < 2 and not (unit.magnetic and hasConstruct()) then
     return false, "Your board is full."
   end
   s.gold = s.gold - cost
   if s.haggle then s.haggle = false end
-  table.insert(s.board, unit)
   table.remove(s.shop, slot)
+  if unit.magnetic then
+    local t = magnetize(unit)
+    if t then
+      return true, nil, nil, unit.name .. " fuses onto " .. t.name .. " (+" .. unit.magnetic.atk .. "/+" .. unit.magnetic.hp .. ")."
+    end
+  end
+  table.insert(s.board, unit)
   local msg = FBB.TriggerBattlecry(unit)
   local g = FBB.TryTriple(unit.name)
   return true, nil, g, msg
+end
+
+function FBB.CastSpell(slot, target)
+  local s = FBB.state
+  local sp = s.shop[slot]
+  if not sp or not sp.spell then return false, "That is not a spell." end
+  if s.gold < sp.cost then return false, "Not enough gold for " .. sp.name .. "." end
+  local u
+  if sp.needsTarget then
+    u = target and s.board[target]
+    if not u then return false, sp.name .. " needs one of your board units." end
+  end
+  s.gold = s.gold - sp.cost
+  table.remove(s.shop, slot)
+  if sp.name == "Whetstone" then
+    u.atk = u.atk + 2
+    return true, nil, nil, u.name .. " gets +2 attack."
+  elseif sp.name == "Hearty Meal" then
+    u.hp = u.hp + 3
+    u.maxhp = u.hp
+    return true, nil, nil, u.name .. " gets +3 health."
+  elseif sp.name == "Blessing" then
+    u.shield = true
+    return true, nil, nil, u.name .. " gains Divine Shield."
+  elseif sp.name == "Fresh Stock" then
+    FBB.RollShop(true)
+    return true, nil, nil, "The shop is restocked."
+  end
+  return true
+end
+
+-- Choose one of the units offered by a discover battlecry.
+function FBB.PickDiscover(i)
+  local s = FBB.state
+  local d = s.discover
+  if not d then return false, "Nothing to choose." end
+  local unit = d.options[i]
+  if not unit then return false, "Pick 1 to " .. #d.options .. "." end
+  s.discover = nil
+  if #s.board >= FBB.MAX_BOARD and countCopies(unit.name) < 2 then
+    s.gold = s.gold + 1
+    return true, nil, nil, "Your board is full: " .. unit.name .. " is sold for 1 gold."
+  end
+  table.insert(s.board, unit)
+  local msg = FBB.TriggerBattlecry(unit)
+  local g = FBB.TryTriple(unit.name)
+  return true, nil, g, "Discovered " .. unit.name .. "." .. (msg and (" " .. msg) or "")
+end
+
+-- Three different heroes to choose from at the start of a game.
+function FBB.HeroOffer(n)
+  n = n or 3
+  local idx = {}
+  for i = 1, #FBB.HEROES do idx[i] = i end
+  local out = {}
+  for _ = 1, math.min(n, #idx) do
+    local k = math.random(1, #idx)
+    table.insert(out, idx[k])
+    table.remove(idx, k)
+  end
+  return out
 end
 
 function FBB.Sell(slot)
@@ -356,6 +587,27 @@ end
 FBB.BOSSES = { "Hogger", "Edwin's Lieutenant", "Hakkar's Chosen", "The Lich King's Herald", "Kel'Thuzad", "Ragnaros" }
 FBB.BOSS_REWARD = 2
 
+-- Each boss bends the rules in its own way. apply() edits the boss's warband; text is shown to the player.
+FBB.BOSS_RULES = {
+  ["Hogger"] = { text = "Every unit in his warband has Taunt.",
+    apply = function(e) for i = 1, #e do e[i].taunt = true end end },
+  ["Edwin's Lieutenant"] = { text = "His two leftmost units have Windfury.",
+    apply = function(e) for i = 1, math.min(2, #e) do e[i].windfury = true end end },
+  ["Hakkar's Chosen"] = { text = "Every unit has Divine Shield.",
+    apply = function(e) for i = 1, #e do e[i].shield = true end end },
+  ["The Lich King's Herald"] = { text = "Every unit has Reborn.",
+    apply = function(e) for i = 1, #e do e[i].reborn = true end end },
+  ["Kel'Thuzad"] = { text = "Every unit opens fire for 1 damage at the start of combat.",
+    apply = function(e) for i = 1, #e do e[i].soc = { dmg = 1 } end end },
+  ["Ragnaros"] = { text = "His three leftmost units open fire for 3 damage each.",
+    apply = function(e) for i = 1, math.min(3, #e) do e[i].soc = { dmg = 3 } end end },
+}
+
+function FBB.BossRule(round)
+  local b = FBB.BossForRound(round)
+  return b and FBB.BOSS_RULES[b] and FBB.BOSS_RULES[b].text or nil
+end
+
 function FBB.BossForRound(round)
   if round < 5 or round - 5 * math.floor(round / 5) ~= 0 then return nil end
   local i = math.floor(round / 5)
@@ -367,7 +619,7 @@ function FBB.MakeEnemy(round)
   local maxTier = FBB.MaxTierForRound(round)
   local pool = {}
   for i = 1, #FBB.UNITS do
-    if FBB.UNITS[i].tier <= maxTier then table.insert(pool, FBB.UNITS[i]) end
+    if FBB.UNITS[i].tier <= maxTier and not FBB.UNITS[i].rare then table.insert(pool, FBB.UNITS[i]) end
   end
   local count = math.min(FBB.MAX_BOARD, 2 + math.floor(round / 2))
   local enemy = {}
@@ -386,6 +638,8 @@ function FBB.MakeEnemy(round)
       enemy[i].maxhp = enemy[i].hp
     end
     enemy[1].taunt = true
+    local rule = FBB.BOSS_RULES[FBB.BossForRound(round)]
+    if rule then rule.apply(enemy) end
   end
   return enemy
 end
@@ -394,6 +648,13 @@ end
 function FBB.NextRound()
   local s = FBB.state
   s.round = s.round + 1
+  -- shop upgrades get cheaper every round, and reset when a tier unlocks for free
+  if FBB.MaxTierForRound(s.round) > (s.shopTier or 1) then
+    s.shopTier = FBB.MaxTierForRound(s.round)
+    s.upDiscount = 0
+  else
+    s.upDiscount = (s.upDiscount or 0) + 1
+  end
   s.powerUsed = false
   s.haggle = false
   local income = FBB.BASE_GOLD + math.floor(s.round / 2)

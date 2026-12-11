@@ -4,16 +4,9 @@ Ideas for Forever Board Brawl that are not built yet. Sizes are rough: **S** a s
 Done items move to `CHANGELOG.md`.
 
 ## Gameplay depth
-- **Rares and foil cards (M).** Rare shop units appear with a chance, and a foil card gets a shimmer. The foil look is the reward for finding one. (Portrait animation was tried and removed in 1.2.2: only foil cards should shimmer.)
-- **Hero choice at game start (S).** Offer 2-3 random heroes to pick from instead of cycling with `<` `>`.
-- **Discover (M).** A battlecry that offers three units to choose one from. Needs a small picker overlay.
-- **Spells in the shop (M).** One-off buffs or utility such as +2/+2, a free refresh, or "gain a shield". They fill a shop slot and give gold new uses.
-- **Shop upgrades with discounts (S).** Tier-up costs less the longer you wait, plus a "next tier unlocks in N rounds" hint.
-- **More traits and a third synergy step (M).** One or two new traits (Elemental, Mech) and a 6-of-a-trait bonus so a deep board pays off.
-- **Positional abilities (M).** Units that buff their left or right neighbour, and a cleave that hits adjacent targets.
-- **Magnetic and token mechanics (M).** Constructs that merge into another one on your board.
-- **Boss variety (M).** Bosses with their own rules, such as taking half damage from beasts, each with a short intro card.
-- **Late-game round cap and tiebreak (S).** After round 25, fights get a "fatigue" damage tick so stalemates end.
+- **Foil shimmer for rares (S).** Rares currently get a pink border only. A foil sheen is the one place portrait animation is still welcome.
+- **More rare and spell content (M).** More rares per tier, spells with other effects, and a shop-slot cost tweak.
+- **Balance pass on the new content (M).** The bot simulations have not tuned rares, magnetic units or boss rules yet.
 
 ## Art and UI
 - **More unit variety (M).** Reduce the remaining family resemblance in kobolds, gnolls, constructs and undead, as was done for Defias, goblins and murlocs.
@@ -43,6 +36,7 @@ Done items move to `CHANGELOG.md`.
 - **Balance dashboard (M).** Output stats on units and heroes from large simulated runs to guide tuning.
 
 ## Needs a check in the game
+- **The new overlays** (hero picker, discover) and spell targeting at real sizes in the game client.
 - **Sounds by ear.** The synthesised effects have never been heard by their author. Retune in `scripts/make_sounds.py`.
 - **Battle pacing and the new replay controls** (Pause, Step, x0.5) at real frame rates.
 - **Win-chance estimate** against how fights actually go, to see if it feels honest.

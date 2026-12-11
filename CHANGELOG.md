@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.4.0
+Gameplay depth.
+- **Hero choice.** Every new game offers three random heroes to pick from. `<` `>` still switch heroes.
+- **Shop upgrades.** An Upgrade button in the tier panel unlocks the next shop tier early (5 to 9 gold). The price drops by 1 for every round you wait, and the panel shows when the tier arrives free.
+- **Rares.** Five rare units (pink border, 4 gold) appear in the shop about one time in ten per slot: Gilded Magnate, Relic Seeker, Pack Matriarch, Rift Walker and Grave Colossus. Enemy warbands never use them.
+- **Spells.** Whetstone, Hearty Meal, Blessing and Fresh Stock can fill a shop slot. Click a targeted spell, then one of your units.
+- **Discover.** Relic Seeker offers three units to choose from, in a picker over the shop.
+- **Nine traits and a 6-of-a-trait bonus.** New Elemental trait; six of a trait now gives +3/+3.
+- **Positional units.** Cleave (hits the neighbours of its target) and auras (buff the units beside them at the start of combat): Howling Gnoll, Bannerman Defias, Gnoll Rampager, Magma Behemoth.
+- **Magnetic Constructs.** Clockwork Rivet, Plating Drone and Overcharged Coil fuse onto a Construct on your board.
+- **Boss rules.** Each boss bends a rule (all taunt, divine shields, reborn, ...), shown in the arena and the log.
+- **Fatigue.** From turn 40 of a fight every unit takes growing damage, so stalemates end.
+- New commands: `/fbb upgrade`, `/fbb pick <n>`, and `/fbb buy <n> <slot>` for spells that target.
+- 15 new units and 4 spells with portraits (now two atlas pages).
+
 ## 1.3.0
 Combat feel.
 - **A dotted line between the fighters.** During every attack a line of marching dots runs from the attacker to its target, so who hits whom is clear at a glance.
