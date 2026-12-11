@@ -595,6 +595,26 @@ def humanoid(c, p):
         bandolier(c, cx, 345)
     if "pauldrons" in acc:
         pauldrons(c, cx, 376)
+    if "monocle" in acc:
+        c.d.ellipse([cx + 44 - 34, cy - 20 - 34, cx + 44 + 34, cy - 20 + 34], outline=rgba(GOLD), width=6)
+        line(c, [(cx + 44, cy + 14), (cx + 70, cy + 150)], rgba(GOLD), 4)
+    if "fangs" in acc:
+        for sx in (-1, 1):
+            poly(c, [(cx + sx * 20, cy + 66), (cx + sx * 34, cy + 66), (cx + sx * 27, cy + 100)], (250, 248, 235, 255), w=4)
+        line(c, [(cx, cy + 70), (cx, cy + 104), (cx - 12, cy + 124)], (210, 50, 70, 255), 6)
+        line(c, [(cx, cy + 104), (cx + 12, cy + 124)], (210, 50, 70, 255), 6)
+    if "braids" in acc:
+        for sx in (-1, 1):
+            for k in range(5):
+                ell(c, cx + sx * (96 + k * 3), cy + 70 + k * 36, 16, 20, rgba(p["beard"]), w=4)
+            ell(c, cx + sx * 98, cy + 252, 10, 10, rgba(GOLD), w=4)
+    if "warmarks" in acc:
+        for sx in (-1, 1):
+            for k in range(3):
+                line(c, [(cx + sx * (56 + k * 12), cy + 40), (cx + sx * (74 + k * 12), cy + 84)], (230, 70, 50, 255), 8)
+    if "rune" in acc:
+        line(c, [(cx, cy - 92), (cx, cy - 50)], (255, 235, 110, 255), 7)
+        line(c, [(cx - 14, cy - 76), (cx + 14, cy - 66)], (255, 235, 110, 255), 6)
     if "skullmask" in acc:
         for k in range(-3, 4):
             c.d.rectangle([cx + k * 20 - 7, cy + 52, cx + k * 20 + 7, cy + 84], fill=(240, 236, 224, 255), outline=OL, width=3)
@@ -1127,21 +1147,21 @@ UNITS = {
 
 HEROES = {
     "Warlord Gor'zul": ("Hero", "humanoid", dict(bg=((150, 60, 40), "claws"), skin=(104, 160, 88), cloth=(90, 40, 36), coat=(110, 60, 40),
-                                                 hood=False, acc=["helm", "horns", "tusks", "axe"], angry=2, iris=(220, 150, 40))),
+                                                 hood=False, acc=["helm", "horns", "tusks", "axe", "scar", "pauldrons", "warmarks"], angry=2, iris=(220, 150, 40))),
     "Tinker Sprocketwick": ("Hero", "humanoid", dict(bg=((80, 122, 176), "gears"), skin=(244, 206, 176), cloth=(60, 90, 150), coat=(70, 100, 140),
-                                                     hood=False, hair=(70, 160, 220), mohawk=True, acc=["goggles", "wrench"], angry=0)),
+                                                     hood=False, hair=(70, 160, 220), mohawk=True, acc=["goggles", "wrench", "stubble", "earring"], angry=0)),
     "Baron Rivenbark": ("Hero", "humanoid", dict(bg=((126, 64, 126), "coins"), skin=(238, 200, 170), cloth=(80, 50, 100), coat=(110, 40, 90),
-                                                 hood=False, beard=(110, 66, 40), acc=["tophat", "coins"], band=(240, 190, 40), angry=0)),
+                                                 hood=False, beard=(110, 66, 40), acc=["tophat", "coins", "monocle", "chain", "cigar"], band=(240, 190, 40), angry=0)),
     "Venomancer Sssira": ("Hero", "humanoid", dict(bg=((50, 134, 72), "leaves"), skin=(156, 196, 112), cloth=(36, 112, 64), coat=(30, 80, 56),
-                                                   hood=True, acc=["snake"], iris=(255, 220, 60), angry=1)),
+                                                   hood=True, acc=["snake", "fangs", "earring"], iris=(255, 220, 60), angry=1)),
     "Stormcaller Rotok": ("Hero", "humanoid", dict(bg=((60, 100, 196), "waves"), skin=(104, 150, 206), cloth=(60, 80, 150), coat=(50, 70, 130),
-                                                   hood=False, hair=(236, 240, 250), mohawk=True, acc=["lightning", "staff"], staffglow=(255, 230, 110), angry=1)),
+                                                   hood=False, hair=(236, 240, 250), mohawk=True, acc=["lightning", "staff", "rune", "pauldrons"], staffglow=(255, 230, 110), angry=1)),
     "Shieldmaiden Brann": ("Hero", "humanoid", dict(bg=((132, 112, 92), "rocks"), skin=(232, 184, 152), cloth=(110, 100, 120), coat=(100, 100, 120),
-                                                    hood=False, beard=(204, 98, 44), acc=["helm", "shield"], shieldcol=(90, 120, 180), angry=1)),
+                                                    hood=False, beard=(204, 98, 44), acc=["helm", "shield", "braids", "pauldrons"], shieldcol=(90, 120, 180), angry=1)),
     "Necromancer Vael": ("Hero", "humanoid", dict(bg=((92, 62, 142), "mist"), skin=(196, 206, 204), cloth=(66, 44, 98), coat=(50, 34, 80),
-                                                  hood=True, acc=["skull", "staff"], staffglow=(140, 255, 140), iris=(140, 255, 140), angry=1)),
+                                                  hood=True, acc=["skull", "staff", "scar", "rune"], staffglow=(140, 255, 140), iris=(140, 255, 140), angry=1)),
     "Smuggler Pip": ("Hero", "humanoid", dict(bg=((60, 104, 104), "stripes"), skin=(222, 172, 132), cloth=(50, 64, 56), coat=(44, 56, 60),
-                                              hood=False, hair=(40, 30, 30), acc=["tricorn", "eyepatch", "dagger", "coins"], angry=1)),
+                                              hood=False, hair=(40, 30, 30), acc=["tricorn", "eyepatch", "dagger", "coins", "bandolier", "earring"], angry=1)),
 }
 UNITS.update(HEROES)
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+- **Living portraits.** Card pictures now breathe: the portrait drifts gently up and down inside its window, each card on its own beat. It follows the battle replay setting (`/fbb anim off` stops it).
+- **Heroes with more character.** Gor'zul has a scar, war marks and shoulder plates; Sprocketwick stubble and an earring; Baron Rivenbark a monocle, chain and cigar; Sssira fangs and a forked tongue; Rotok a rune and shoulder plates; Brann braided beard and plates; Vael a scar and rune; Pip a bandolier and earring.
+
 ## 1.1.1
 - **Distinct portraits within a family.** The Defias, goblin and murloc units no longer look like recolours of each other. Each now has its own gear and face (scars, stubble, a cigar and gold chain on the Kingpin, a bandolier on the Bombardier, shoulder plates on the Enforcer, lab coat and warts on the Alchemist, a mohawk and eyepatch on the Shredder, war paint, pearls and stripes on the murlocs) and its own backdrop colour and pattern.
 

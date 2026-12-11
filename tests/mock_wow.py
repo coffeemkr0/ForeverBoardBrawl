@@ -94,6 +94,7 @@ function M.GetAlpha(s) return s._alpha or 1 end
 function M.Show(s) s._shown = true end
 function M.Hide(s) s._shown = false end
 function M.IsShown(s) return s._shown end
+function M.IsVisible(s) return s._shown ~= false end
 function M.StartMoving() end
 function M.StopMovingOrSizing() end
 function M.SetOwner() end

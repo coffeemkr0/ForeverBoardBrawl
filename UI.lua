@@ -283,8 +283,32 @@ local function showTooltip(card)
   GameTooltip:Show()
 end
 
+-- Every card is registered so the portraits can breathe (a slow vertical drift of the picture inside its window).
+local allCards = {}
+local breathFrame
+local function startBreathing()
+  if breathFrame then return end
+  breathFrame = CreateFrame("Frame")
+  local clock = 0
+  breathFrame:SetScript("OnUpdate", function(_, elapsed)
+    clock = clock + elapsed
+    if FBB_Save and FBB_Save.anim == false then return end
+    for i = 1, #allCards do
+      local c = allCards[i]
+      local tc = c.artTC
+      if tc and c:IsVisible() then
+        local d = 0.016 * math.sin(clock * 1.5 + c.phase)
+        c.art:SetTexCoord(tc[1], tc[2], tc[3] + d, tc[4] + d)
+      end
+    end
+  end)
+end
+
 local function newCard(parent, x, y, kind, onClick)
   local c = CreateFrame("Button", nil, parent)
+  c.phase = (#allCards * 1.7) % 6.28
+  allCards[#allCards + 1] = c
+  startBreathing()
   c:SetWidth(CARD_W)
   c:SetHeight(CARD_H)
   c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -389,7 +413,7 @@ local function setCard(c, unit, slot, targetable, noflash)
   if not unit then
     c.bg:SetVertexColor(0.07, 0.07, 0.10, 0.8)
     c.border:SetVertexColor(0.17, 0.18, 0.23, 1)
-    c.art:Hide(); c.artLine:Hide(); c.icon:Hide(); c.name:SetText(""); c.atkBg:Hide(); c.atk:SetText("")
+    c.art:Hide(); c.artTC = nil; c.artLine:Hide(); c.icon:Hide(); c.name:SetText(""); c.atkBg:Hide(); c.atk:SetText("")
     c.hpBg:Hide(); c.hp:SetText(""); c.foot:SetText(""); c.star:SetText("")
     for i = 1, MAX_CHIPS do c.chips[i].tex:Hide(); c.chips[i].text:SetText("") end
     c.slotNum:SetText(slot and tostring(slot) or "")
@@ -413,11 +437,13 @@ local function setCard(c, unit, slot, targetable, noflash)
   if tex then
     c.art:SetTexture(tex)
     c.art:SetTexCoord(l, r, t, bt)
+    c.artTC = { l, r, t, bt }
     c.art:SetVertexColor(1, 1, 1, 1)
     c.icon:Hide()
   else
     c.art:SetTexture(WHITE)
     c.art:SetTexCoord(0, 1, 0, 1)
+    c.artTC = nil
     c.art:SetVertexColor(ti.color[1] * 0.35, ti.color[2] * 0.35, ti.color[3] * 0.35, 1)
     c.icon:Show()
     c.icon:SetTexture(ti.icon)
