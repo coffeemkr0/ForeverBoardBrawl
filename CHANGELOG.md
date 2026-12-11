@@ -1,9 +1,13 @@
 # Changelog
 
+## 1.2.2
+- **No animated effects on portraits.** Removed the idle glint added in 1.2.1 (and the bobbing before it): portraits stay still. Animation is kept for the battle replay only. Hero character details from 1.2.0 stay.
+
 ## 1.2.1
-- **A soft glint instead of motion.** The portraits stay perfectly still; every so often (about once every 16 seconds per card) a faint highlight sweeps across a card's picture. It follows the battle replay setting (`/fbb anim off` stops it).
+- Replaced the 1.2.0 portrait bobbing with a rare glint sweep (removed again in 1.2.2).
 
 ## 1.2.0
+- **Living portraits** (the portrait drifted up and down; replaced in 1.2.1, gone in 1.2.2).
 - **Heroes with more character.** Gor'zul has a scar, war marks and shoulder plates; Sprocketwick stubble and an earring; Baron Rivenbark a monocle, chain and cigar; Sssira fangs and a forked tongue; Rotok a rune and shoulder plates; Brann braided beard and plates; Vael a scar and rune; Pip a bandolier and earring.
 
 ## 1.1.1

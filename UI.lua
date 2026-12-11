@@ -283,48 +283,8 @@ local function showTooltip(card)
   GameTooltip:Show()
 end
 
--- Every card is registered so a soft glint can sweep across its portrait now and then. The picture itself never
--- moves; the glint is rare (one sweep every ~16 seconds per card) and clipped to the portrait window.
-local allCards = {}
-local glintFrame
-local GLINT_EVERY, GLINT_TIME, GLINT_W = 16, 0.8, 26
-
-local function startGlints()
-  if glintFrame then return end
-  glintFrame = CreateFrame("Frame")
-  local clock = 0
-  glintFrame:SetScript("OnUpdate", function(_, elapsed)
-    clock = clock + elapsed
-    local off = FBB_Save and FBB_Save.anim == false
-    for i = 1, #allCards do
-      local c = allCards[i]
-      local t = (clock + c.phase) % GLINT_EVERY
-      if not off and t < GLINT_TIME and c.art:IsShown() and c:IsVisible() then
-        local p = t / GLINT_TIME
-        local x = -GLINT_W + p * (ART_W + GLINT_W)          -- left edge of the band, relative to the window
-        local l, r = math.max(0, x), math.min(ART_W, x + GLINT_W)
-        if r > l then
-          c.glint:ClearAllPoints()
-          c.glint:SetPoint("TOPLEFT", c.art, "TOPLEFT", l, 0)
-          c.glint:SetWidth(r - l)
-          c.glint:SetHeight(ART_H - 2)
-          c.glint:SetVertexColor(1, 1, 1, 0.16 * math.sin(p * math.pi))
-          c.glint:Show()
-        else
-          c.glint:Hide()
-        end
-      elseif c.glint:IsShown() then
-        c.glint:Hide()
-      end
-    end
-  end)
-end
-
 local function newCard(parent, x, y, kind, onClick)
   local c = CreateFrame("Button", nil, parent)
-  c.phase = (#allCards * 1.37) % GLINT_EVERY
-  allCards[#allCards + 1] = c
-  startGlints()
   c:SetWidth(CARD_W)
   c:SetHeight(CARD_H)
   c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -345,9 +305,6 @@ local function newCard(parent, x, y, kind, onClick)
   c.artLine:SetHeight(2)
   c.artLine:SetPoint("BOTTOMLEFT", c.art, "BOTTOMLEFT", 0, 0)
   c.artLine:SetPoint("BOTTOMRIGHT", c.art, "BOTTOMRIGHT", 0, 0)
-  c.glint = c:CreateTexture(nil, "OVERLAY")
-  c.glint:SetTexture(WHITE)
-  c.glint:Hide()
   c.icon = c:CreateTexture(nil, "OVERLAY")
   c.icon:SetWidth(40)
   c.icon:SetHeight(40)
