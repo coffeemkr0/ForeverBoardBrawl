@@ -364,6 +364,41 @@ def skull_mark(c, x, y, r):
 # ---------------------------------------------------------------------------
 # species
 # ---------------------------------------------------------------------------
+def chain(c, cx, y, w=100):
+    """gold chain with a medallion across the chest"""
+    pts = [(cx - w + k * (2 * w / 12), y + 46 * math.sin(math.pi * k / 12)) for k in range(13)]
+    line(c, pts, OL, 14)
+    line(c, pts, rgba(GOLD), 8)
+    ell(c, cx, y + 54, 17, 17, rgba(GOLD), w=5)
+    ell(c, cx, y + 54, 7, 7, rgba(shade(GOLD, 0.6)), ol=False)
+
+
+def bandolier(c, cx, y):
+    """diagonal strap with little bombs / pouches"""
+    line(c, [(cx - 190, y), (cx + 140, y + 130)], OL, 46)
+    line(c, [(cx - 190, y), (cx + 140, y + 130)], (116, 76, 44, 255), 36)
+    for k in range(4):
+        t = 0.18 + k * 0.22
+        x, yy = cx - 190 + 330 * t, y + 130 * t
+        ell(c, x, yy + 4, 15, 15, (50, 50, 58, 255), w=4)
+        line(c, [(x, yy - 10), (x + 6, yy - 24)], (240, 200, 90, 255), 3)
+
+
+def pauldrons(c, cx, y):
+    for sx in (-1, 1):
+        ell(c, cx + sx * 160, y - 18, 74, 56, rgba(STEEL), w=6)
+        ell(c, cx + sx * 160, y - 18, 46, 32, rgba(shade(STEEL, 0.85)), ol=False)
+        line(c, [(cx + sx * 120, y - 40), (cx + sx * 200, y)], rgba(shade(STEEL, 1.2)), 5)
+
+
+def scar(c, x0, y0, x1, y1):
+    line(c, [(x0, y0), (x1, y1)], (150, 60, 60, 255), 9)
+    for k in range(1, 4):
+        t = k / 4
+        x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+        line(c, [(x - 9, y + 7), (x + 9, y - 7)], (230, 200, 190, 255), 3)
+
+
 def murloc(c, p):
     s = p.get("scale", 1.0)
     cx, cy = 256, 250 + p.get("dy", 0)
@@ -416,6 +451,20 @@ def murloc(c, p):
     if "sparkles" in acc:
         for (x, y) in ((70, 120), (440, 90), (410, 330), (60, 340)):
             star(c, x, y, 20, 6, 4, (210, 250, 255, 255), ol=False)
+    if "warpaint" in acc:
+        for sx in (-1, 1):
+            for k in range(3):
+                line(c, [(cx + sx * (90 + k * 14) * s, cy + 6 * s), (cx + sx * (118 + k * 14) * s, cy + 52 * s)], (210, 50, 50, 255), 9)
+    if "stripes" in acc:
+        for k in (-2, -1, 0, 1, 2):
+            line(c, [(cx + k * 34 * s, cy - 118 * s + abs(k) * 12 * s), (cx + k * 26 * s, cy - 76 * s)], rgba(shade(skin, 0.6)), 9)
+    if "pearls" in acc:
+        for k in range(-4, 5):
+            x = cx + k * 26 * s
+            y = cy + (128 + 12 * (1 - abs(k) / 4.0)) * s
+            ell(c, x, y, 11 * s, 11 * s, (246, 240, 232, 255), w=3)
+    if "mscar" in acc:
+        scar(c, cx - 96 * s, cy - 70 * s, cx - 56 * s, cy + 6 * s)
 
 
 def humanoid(c, p):
@@ -524,6 +573,31 @@ def humanoid(c, p):
         eye(c, 100, 252, 7, iris=(240, 50, 40))
     if "coins" in acc:
         coin_pile(c, 110, 430, 50)
+    if "scar" in acc:
+        scar(c, cx + 36, cy - 76, cx + 80, cy + 34)
+    if "stubble" in acc:
+        rnd = random.Random(7)
+        for _ in range(46):
+            x, y = cx + rnd.randint(-80, 80), cy + rnd.randint(60, 118)
+            if ((x - cx) / 92.0) ** 2 + ((y - cy) / 126.0) ** 2 < 0.95:
+                ell(c, x, y, 3, 3, rgba(shade(skin, 0.5)), ol=False)
+    if "earring" in acc:
+        c.d.ellipse([cx - 124, cy + 8, cx - 98, cy + 40], outline=rgba(GOLD), width=6)
+    if "cigar" in acc:
+        line(c, [(cx + 6, cy + 76), (cx + 92, cy + 52)], OL, 18)
+        line(c, [(cx + 6, cy + 76), (cx + 92, cy + 52)], (150, 104, 62, 255), 11)
+        ell(c, cx + 96, cy + 50, 9, 9, (255, 150, 50, 255), ol=False)
+        for k in range(3):
+            ell(c, cx + 110 + k * 8, cy + 20 - k * 30, 14 + k * 6, 12 + k * 4, (220, 220, 230, 110 - k * 30), ol=False)
+    if "chain" in acc:
+        chain(c, cx, 352)
+    if "bandolier" in acc:
+        bandolier(c, cx, 345)
+    if "pauldrons" in acc:
+        pauldrons(c, cx, 376)
+    if "skullmask" in acc:
+        for k in range(-3, 4):
+            c.d.rectangle([cx + k * 20 - 7, cy + 52, cx + k * 20 + 7, cy + 84], fill=(240, 236, 224, 255), outline=OL, width=3)
 
 
 def kobold(c, p):
@@ -854,6 +928,30 @@ def goblin(c, p):
         poly(c, [(cx - 122, cy - 40), (cx - 100, cy - 140), (cx, cy - 168), (cx + 100, cy - 140), (cx + 122, cy - 40), (cx + 90, cy - 80), (cx - 90, cy - 80)], rgba(STEEL))
     if "shieldfx" in acc:
         c.glow(cx, cy, 220, (120, 200, 255), 0.3)
+    if "apron" in acc:
+        poly(c, [(cx - 160, 512), (cx - 120, 392), (cx + 120, 392), (cx + 160, 512)], (136, 96, 60, 255))
+        rrect(c, cx - 50, 436, cx + 50, 486, 8, (112, 76, 46, 255))
+        line(c, [(cx - 120, 392), (cx - 60, 350)], OL, 10)
+        line(c, [(cx + 120, 392), (cx + 60, 350)], OL, 10)
+    if "labcoat" in acc:
+        poly(c, [(cx - 170, 512), (cx - 110, 372), (cx - 30, 360), (cx, 420), (cx + 30, 360), (cx + 110, 372), (cx + 170, 512)],
+             (236, 238, 240, 255))
+        ell(c, cx - 70, 450, 16, 12, (170, 90, 200, 200), ol=False)
+        ell(c, cx + 80, 470, 12, 10, (90, 200, 120, 200), ol=False)
+    if "mohawk" in acc:
+        poly(c, [(cx - 70, cy - 98), (cx - 52, cy - 190), (cx - 24, cy - 128), (cx, cy - 214), (cx + 24, cy - 128),
+                 (cx + 52, cy - 190), (cx + 70, cy - 98)], (210, 60, 50, 255))
+    if "gscar" in acc:
+        scar(c, cx - 78, cy - 60, cx - 36, cy + 24)
+    if "warts" in acc:
+        for (dx, dy, r) in ((-86, 18, 7), (-62, 52, 5), (80, 30, 8), (96, -4, 5), (0, -62, 5)):
+            ell(c, cx + dx, cy + dy, r, r, rgba(shade(skin, 0.7)), w=3)
+    if "gchain" in acc:
+        chain(c, cx, 372, 90)
+    if "gbandolier" in acc:
+        bandolier(c, cx, 360)
+    if "geyepatch" in acc:
+        eyepatch(c, cx - 54, cy - 34, 28)
 
 
 def undead(c, p):
@@ -963,20 +1061,20 @@ BACKDROPS = {
 RED = (176, 40, 44)
 UNITS = {
     # Murloc
-    "Murloc Hatchling": ("Murloc", "murloc", dict(scale=0.7, dy=42, eyes=1.35, sparkles=0, acc=[])),
-    "Murloc Tidehunter": ("Murloc", "murloc", dict(acc=["spear"])),
-    "Murloc Warleader": ("Murloc", "murloc", dict(skin=(60, 150, 190), acc=["helm", "spear"], scale=1.05)),
-    "Murloc Tidecaller": ("Murloc", "murloc", dict(skin=(70, 130, 210), fin=(120, 90, 230), acc=["shellstaff", "sparkles"], eyeglow=(120, 220, 255))),
-    "Murloc Tidal Lord": ("Murloc", "murloc", dict(skin=(54, 120, 190), fin=(60, 200, 230), acc=["crown", "trident"], scale=1.08)),
+    "Murloc Hatchling": ("Murloc", "murloc", dict(scale=0.7, dy=42, eyes=1.35, sparkles=0, acc=[], bg=((70, 170, 190), "waves"))),
+    "Murloc Tidehunter": ("Murloc", "murloc", dict(acc=["spear", "stripes"])),
+    "Murloc Warleader": ("Murloc", "murloc", dict(skin=(60, 150, 190), acc=["helm", "spear", "warpaint", "mscar"], scale=1.05, bg=((30, 110, 140), "claws"))),
+    "Murloc Tidecaller": ("Murloc", "murloc", dict(skin=(70, 130, 210), fin=(120, 90, 230), acc=["shellstaff", "sparkles", "pearls"], eyeglow=(120, 220, 255), bg=((60, 90, 170), "mist"))),
+    "Murloc Tidal Lord": ("Murloc", "murloc", dict(skin=(54, 120, 190), fin=(60, 200, 230), acc=["crown", "trident", "pearls"], scale=1.08, bg=((30, 100, 160), "waves"))),
     "Murloc King Mrgl": ("Murloc", "murloc", dict(skin=(60, 170, 120), fin=(250, 190, 60), acc=["crown", "trident", "sparkles"], scale=1.1, eyeglow=(255, 230, 120))),
     # Defias
-    "Defias Thug": ("Defias", "humanoid", dict(cloth=(120, 52, 44), mask=RED, acc=["dagger"])),
-    "Defias Cutpurse": ("Defias", "humanoid", dict(cloth=(60, 52, 70), coat=(40, 36, 50), mask=RED, acc=["dagger", "bandana_top"], skin=(210, 166, 130))),
-    "Defias Enforcer": ("Defias", "humanoid", dict(cloth=(110, 44, 40), mask=RED, acc=["helm", "sword"])),
-    "Defias Bombardier": ("Defias", "humanoid", dict(cloth=(96, 70, 44), mask=RED, acc=["goggles", "bomb"])),
-    "Defias Kingpin": ("Defias", "humanoid", dict(cloth=(54, 40, 44), coat=(100, 30, 36), mask=RED, acc=["tophat", "dagger"], band=(190, 40, 44))),
-    "Edwin VanCleef": ("Defias", "humanoid", dict(cloth=(50, 30, 36), coat=(150, 30, 40), mask=RED, acc=["tricorn", "eyepatch", "sword"], skin=(214, 170, 134))),
-    "Defias Overlord": ("Defias", "humanoid", dict(cloth=(70, 30, 36), coat=(120, 30, 36), mask=RED, acc=["horns", "spikes", "sword"], hood=True)),
+    "Defias Thug": ("Defias", "humanoid", dict(cloth=(120, 52, 44), mask=RED, hood=False, acc=["scar", "stubble", "dagger"])),
+    "Defias Cutpurse": ("Defias", "humanoid", dict(cloth=(60, 52, 70), coat=(40, 36, 50), mask=RED, acc=["dagger", "bandana_top", "earring", "coins"], skin=(210, 166, 130), bg=((100, 54, 120), "stripes"))),
+    "Defias Enforcer": ("Defias", "humanoid", dict(cloth=(110, 44, 40), mask=RED, acc=["helm", "sword", "pauldrons", "scar"], bg=((120, 76, 70), "rocks"))),
+    "Defias Bombardier": ("Defias", "humanoid", dict(cloth=(96, 70, 44), mask=RED, acc=["goggles", "bomb", "bandolier"], bg=((196, 110, 40), "gears"))),
+    "Defias Kingpin": ("Defias", "humanoid", dict(cloth=(54, 40, 44), coat=(100, 30, 36), mask=RED, acc=["tophat", "cigar", "chain"], band=(190, 40, 44), bg=((150, 112, 40), "coins"))),
+    "Edwin VanCleef": ("Defias", "humanoid", dict(cloth=(50, 30, 36), coat=(150, 30, 40), mask=RED, acc=["tricorn", "eyepatch", "sword", "earring", "scar"], skin=(214, 170, 134), bg=((130, 28, 54), "stripes"))),
+    "Defias Overlord": ("Defias", "humanoid", dict(cloth=(70, 30, 36), coat=(120, 30, 36), mask=RED, acc=["horns", "spikes", "sword", "skullmask"], hood=True, bg=((70, 24, 34), "claws"))),
     # Kobold
     "Kobold Miner": ("Kobold", "kobold", dict(acc=["candle", "pickaxe"])),
     "Kobold Geomancer": ("Kobold", "kobold", dict(fur=(150, 120, 100), acc=["candle", "crystal"], eyeglow=(120, 200, 255))),
@@ -1005,11 +1103,11 @@ UNITS = {
     "Venomhide Raptor": ("Beast", "raptor", dict(skin=(96, 170, 90))),
     "Devilsaur": ("Beast", "devilsaur", dict()),
     # Goblin
-    "Goblin Merchant": ("Goblin", "goblin", dict(acc=["hat", "sack"], goldteeth=True)),
-    "Goblin Alchemist": ("Goblin", "goblin", dict(skin=(130, 190, 90), acc=["goggles", "flask"], flaskcol=(200, 90, 230))),
-    "Goblin Sapper": ("Goblin", "goblin", dict(acc=["helm", "bomb"], redeye=True)),
-    "Goblin Shredder": ("Goblin", "goblin", dict(acc=["goggles", "saw"], skin=(110, 180, 70))),
-    "Goblin Tycoon": ("Goblin", "goblin", dict(skin=(140, 196, 80), acc=["tophat", "monocle", "sack"], goldteeth=True)),
+    "Goblin Merchant": ("Goblin", "goblin", dict(acc=["hat", "sack", "apron"], goldteeth=True, bg=((190, 150, 50), "coins"))),
+    "Goblin Alchemist": ("Goblin", "goblin", dict(skin=(130, 190, 90), acc=["goggles", "flask", "labcoat", "warts"], flaskcol=(200, 90, 230), bg=((70, 150, 110), "mist"))),
+    "Goblin Sapper": ("Goblin", "goblin", dict(acc=["helm", "bomb", "gscar", "gbandolier"], redeye=True, bg=((160, 92, 40), "rocks"))),
+    "Goblin Shredder": ("Goblin", "goblin", dict(acc=["goggles", "saw", "mohawk", "geyepatch"], skin=(110, 180, 70), bg=((110, 126, 150), "gears"))),
+    "Goblin Tycoon": ("Goblin", "goblin", dict(skin=(140, 196, 80), acc=["tophat", "monocle", "sack", "gchain"], goldteeth=True, bg=((130, 70, 150), "coins"))),
     "Trade Prince": ("Goblin", "goblin", dict(skin=(150, 200, 90), acc=["crown", "coins"], goldteeth=True)),
     # Undead
     "Risen Footman": ("Undead", "undead", dict(acc=["helm"])),

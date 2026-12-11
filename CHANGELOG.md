@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.1.1
+- **Distinct portraits within a family.** The Defias, goblin and murloc units no longer look like recolours of each other. Each now has its own gear and face (scars, stubble, a cigar and gold chain on the Kingpin, a bandolier on the Bombardier, shoulder plates on the Enforcer, lab coat and warts on the Alchemist, a mohawk and eyepatch on the Shredder, war paint, pearls and stripes on the murlocs) and its own backdrop colour and pattern.
+
 ## 1.1.0
 - **Minimap button.** Left-click plays (opens or closes the window), right-click opens a small menu (play, new game, sound on/off, battle replay on/off, hide the button), and you can drag it around the minimap. The tooltip shows your best round. `/fbb minimap` hides or shows it, and its position is saved.
 - **A proper icon** for the AddOn list (crossed swords over a shield with a little three-tile board) and a matching minimap icon, drawn by `scripts/make_icon.py`.

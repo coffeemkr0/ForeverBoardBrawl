@@ -1,5 +1,7 @@
 # Forever Board Brawl
 
+[![Latest release](https://img.shields.io/github/v/release/coffeemkr0/ForeverBoardBrawl?label=latest%20release&sort=semver&cacheSeconds=300)](https://github.com/coffeemkr0/ForeverBoardBrawl/releases/latest)
+
 **[Download the latest release](https://github.com/coffeemkr0/ForeverBoardBrawl/releases/latest)**
 
 An in-game auto battler minigame addon for WoW Forever, inspired by Hearthstone Battlegrounds and Teamfight Tactics.
