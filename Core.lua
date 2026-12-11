@@ -35,12 +35,35 @@ FBB.SYNERGY_STEPS = { { need = 4, bonus = 2 }, { need = 2, bonus = 1 } }
 FBB.state = nil
 
 local function copyUnit(u)
-  return { name = u.name, atk = u.atk, hp = u.hp, maxhp = u.hp, tier = u.tier, trait = u.trait }
+  return { name = u.name, atk = u.atk, hp = u.hp, maxhp = u.hp, tier = u.tier, trait = u.trait, golden = u.golden }
 end
 FBB.copyUnit = copyUnit
 
-function FBB.NewGame()
+local function baseUnit(name)
+  for i = 1, table.getn(FBB.UNITS) do
+    if FBB.UNITS[i].name == name then return FBB.UNITS[i] end
+  end
+  return nil
+end
+
+-- Hero powers. Once per round. needsTarget powers take a board slot.
+FBB.HEROES = {
+  { name = "Warlord Gor'zul", power = "Rally", cost = 2, needsTarget = true,
+    desc = "Give a board unit +1/+1 permanently." },
+  { name = "Tinker Sprocketwick", power = "Overclock", cost = 1, needsTarget = true,
+    desc = "Give a board unit +2 attack permanently." },
+  { name = "Baron Rivenbark", power = "Haggle", cost = 0, needsTarget = false,
+    desc = "Your next purchase this round costs 1 gold." },
+}
+
+function FBB.NewGame(heroIdx)
+  if not heroIdx then
+    heroIdx = (FBB.state and FBB.state.hero) or 1
+  end
   FBB.state = {
+    hero = heroIdx,
+    powerUsed = false,
+    haggle = false,
     round = 1,
     health = FBB.START_HEALTH,
     gold = FBB.BASE_GOLD,
@@ -80,15 +103,60 @@ function FBB.RollShop(free)
   return true
 end
 
+-- Number of non-golden copies of a unit name on the board.
+local function countCopies(name)
+  local n = 0
+  local b = FBB.state.board
+  for i = 1, table.getn(b) do
+    if b[i].name == name and not b[i].golden then n = n + 1 end
+  end
+  return n
+end
+
+-- If three plain copies exist, merge them into one golden unit. Buffs are kept.
+-- Golden = double the base stats plus every buff the three copies had.
+-- Returns the merged unit or nil.
+function FBB.TryTriple(name)
+  local b = FBB.state.board
+  local idx = {}
+  for i = 1, table.getn(b) do
+    if b[i].name == name and not b[i].golden then table.insert(idx, i) end
+  end
+  if table.getn(idx) < 3 then return nil end
+  local base = baseUnit(name)
+  local atk = -base.atk
+  local hp = -base.hp
+  for k = 1, 3 do
+    atk = atk + b[idx[k]].atk
+    hp = hp + b[idx[k]].hp
+  end
+  for k = 3, 1, -1 do table.remove(b, idx[k]) end
+  local g = copyUnit(base)
+  g.golden = true
+  g.atk = atk
+  g.hp = hp
+  g.maxhp = hp
+  table.insert(b, idx[1], g)
+  return g
+end
+
 function FBB.Buy(slot)
   local s = FBB.state
   local unit = s.shop[slot]
   if not unit then return false, "No unit in shop slot " .. tostring(slot) .. "." end
-  if s.gold < FBB.BUY_COST then return false, "Not enough gold." end
-  if table.getn(s.board) >= FBB.MAX_BOARD then return false, "Your board is full." end
-  s.gold = s.gold - FBB.BUY_COST
+  local cost = FBB.BUY_COST
+  if s.haggle then cost = 1 end
+  if s.gold < cost then return false, "Not enough gold." end
+  -- A full board is fine if this purchase completes a triple.
+  if table.getn(s.board) >= FBB.MAX_BOARD and countCopies(unit.name) < 2 then
+    return false, "Your board is full."
+  end
+  s.gold = s.gold - cost
+  if s.haggle then s.haggle = false end
   table.insert(s.board, unit)
   table.remove(s.shop, slot)
+  local g = FBB.TryTriple(unit.name)
+  if g then return true, nil, g end
   return true
 end
 
@@ -162,8 +230,45 @@ end
 function FBB.NextRound()
   local s = FBB.state
   s.round = s.round + 1
+  s.powerUsed = false
+  s.haggle = false
   local income = FBB.BASE_GOLD + math.floor(s.round / 2)
   if income > FBB.MAX_GOLD then income = FBB.MAX_GOLD end
   s.gold = income
   FBB.RollShop(true)
+end
+
+-- Hero powers ------------------------------------------------------------
+
+function FBB.SetHero(idx)
+  if not FBB.HEROES[idx] then return false, "No such hero." end
+  FBB.NewGame(idx)
+  return true
+end
+
+-- target is a board slot for powers that need one.
+function FBB.UsePower(target)
+  local s = FBB.state
+  local h = FBB.HEROES[s.hero]
+  if s.over then return false, "The game is over." end
+  if s.powerUsed then return false, h.power .. " was already used this round." end
+  if s.gold < h.cost then return false, "Not enough gold for " .. h.power .. "." end
+
+  if h.needsTarget then
+    local u = target and s.board[target]
+    if not u then return false, h.power .. " needs a board slot, e.g. /fbb power 2." end
+    if h.power == "Rally" then
+      u.atk = u.atk + 1
+      u.hp = u.hp + 1
+      u.maxhp = u.hp
+    elseif h.power == "Overclock" then
+      u.atk = u.atk + 2
+    end
+  elseif h.power == "Haggle" then
+    s.haggle = true
+  end
+
+  s.gold = s.gold - h.cost
+  s.powerUsed = true
+  return true
 end

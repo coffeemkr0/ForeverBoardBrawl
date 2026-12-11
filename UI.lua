@@ -7,9 +7,13 @@ local frame
 local shopButtons = {}
 local boardButtons = {}
 local infoText, logText
+local powerButton, heroButton
+local targeting = false
 
 local function unitLabel(u)
-  return u.name .. "\n" .. u.atk .. " / " .. u.hp .. "  [" .. u.trait .. "]"
+  local prefix = ""
+  if u.golden then prefix = "|cffffd100*|r " end
+  return prefix .. u.name .. "\n" .. u.atk .. " / " .. u.hp .. "  [" .. u.trait .. "]"
 end
 
 local function makeUnitButton(parent, x, y, onClick)
@@ -31,6 +35,16 @@ function FBB.Refresh()
 
   infoText:SetText("Round " .. s.round .. "   Health " .. s.health .. "   Gold " .. s.gold ..
     "   W/L " .. s.wins .. "/" .. s.losses .. (s.over and "   GAME OVER" or ""))
+
+  local h = FBB.HEROES[s.hero]
+  heroButton:SetText(h.name)
+  if s.powerUsed then
+    powerButton:SetText(h.power .. " (used)")
+  elseif targeting then
+    powerButton:SetText("Pick a unit...")
+  else
+    powerButton:SetText(h.power .. " (" .. h.cost .. "g)")
+  end
 
   for i = 1, FBB.SHOP_SIZE do
     local b = shopButtons[i]
@@ -68,7 +82,7 @@ end
 local function build()
   frame = CreateFrame("Frame", "FBBFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
   frame:SetWidth(540)
-  frame:SetHeight(470)
+  frame:SetHeight(500)
   frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
   frame:SetMovable(true)
   frame:EnableMouse(true)
@@ -96,8 +110,9 @@ local function build()
 
   for i = 1, FBB.SHOP_SIZE do
     shopButtons[i] = makeUnitButton(frame, 24 + (i - 1) * 124, -86, function()
-      local ok, err = FBB.Buy(i)
+      local ok, err, golden = FBB.Buy(i)
       if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err) end
+      if golden then DEFAULT_CHAT_FRAME:AddMessage("|cffffd100FBB:|r Triple! " .. golden.name .. " is now golden.") end
       FBB.Refresh()
     end)
   end
@@ -110,7 +125,11 @@ local function build()
     local col = (i - 1) - 4 * math.floor((i - 1) / 4)
     local row = math.floor((i - 1) / 4)
     boardButtons[i] = makeUnitButton(frame, 24 + col * 124, -158 - row * 50, function()
-      if IsShiftKeyDown() then
+      if targeting then
+        targeting = false
+        local ok, err = FBB.UsePower(i)
+        if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err) end
+      elseif IsShiftKeyDown() then
         if i > 1 then FBB.Move(i, i - 1) end
       else
         FBB.Sell(i)
@@ -140,7 +159,7 @@ local function build()
   new:SetWidth(100) new:SetHeight(24)
   new:SetPoint("LEFT", fight, "RIGHT", 8, 0)
   new:SetText("New Game")
-  new:SetScript("OnClick", function() FBB.NewGame() FBB.SetLog({}) FBB.Refresh() end)
+  new:SetScript("OnClick", function() targeting = false FBB.NewGame() FBB.SetLog({}) FBB.Refresh() end)
 
   local close = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   close:SetWidth(80) close:SetHeight(24)
@@ -148,8 +167,49 @@ local function build()
   close:SetText("Close")
   close:SetScript("OnClick", function() frame:Hide() end)
 
+  heroButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  heroButton:SetWidth(150) heroButton:SetHeight(24)
+  heroButton:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -298)
+  heroButton:SetScript("OnClick", function()
+    if not FBB.state then return end
+    local nextHero = FBB.state.hero + 1
+    if nextHero > table.getn(FBB.HEROES) then nextHero = 1 end
+    FBB.SetHero(nextHero)
+    targeting = false
+    FBB.SetLog({ "New game with " .. FBB.HEROES[nextHero].name .. ": " .. FBB.HEROES[nextHero].desc })
+    FBB.Refresh()
+  end)
+
+  powerButton = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  powerButton:SetWidth(140) powerButton:SetHeight(24)
+  powerButton:SetPoint("LEFT", heroButton, "RIGHT", 8, 0)
+  powerButton:SetScript("OnClick", function()
+    if not FBB.state then return end
+    local h = FBB.HEROES[FBB.state.hero]
+    if h.needsTarget then
+      targeting = not targeting
+    else
+      local ok, err = FBB.UsePower(nil)
+      if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err) end
+    end
+    FBB.Refresh()
+  end)
+  powerButton:SetScript("OnEnter", function()
+    if not FBB.state then return end
+    local h = FBB.HEROES[FBB.state.hero]
+    GameTooltip:SetOwner(powerButton, "ANCHOR_RIGHT")
+    GameTooltip:SetText(h.power)
+    GameTooltip:AddLine(h.desc, 1, 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  powerButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+  local heroNote = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  heroNote:SetPoint("LEFT", powerButton, "RIGHT", 8, 0)
+  heroNote:SetText("Click hero to switch (restarts)")
+
   logText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  logText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -302)
+  logText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -332)
   logText:SetWidth(490)
   logText:SetJustifyH("LEFT")
   logText:SetJustifyV("TOP")

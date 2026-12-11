@@ -18,15 +18,22 @@ Copy this folder into `Interface/AddOns/` as `ForeverBoardBrawl`, then restart t
 | `/fbb buy <n>` | Buy shop slot n (3g) |
 | `/fbb sell <n>` | Sell board slot n (+1g) |
 | `/fbb fight` | Fight this round's opponent |
+| `/fbb hero [n]` | List heroes, or switch to hero n (restarts the game) |
+| `/fbb power [n]` | Use your hero power (n = board slot, for powers that target) |
 
 In the window: click a shop unit to buy it, click a board unit to sell it, shift-click a board unit to move it left. Leftmost units attack first.
 
-## Rules (v0.1)
+## Rules (v0.2)
 
 - 30 health, 7 board slots, 4 shop slots.
 - Same-trait synergy: 2 units of a trait get +1/+1, 4 get +2/+2.
 - Losing a round costs health equal to the round tier plus the enemy survivors.
 - Shop tier unlocks every 3 rounds.
+- Triples: three plain copies of a unit merge into one golden unit (double base stats plus all buffs). You can buy a third copy even with a full board.
+- Hero powers, once per round:
+  - Warlord Gor'zul, Rally (2g): +1/+1 to a board unit
+  - Tinker Sprocketwick, Overclock (1g): +2 attack to a board unit
+  - Baron Rivenbark, Haggle (free): your next purchase costs 1g
 
 ## Layout
 
@@ -42,4 +49,4 @@ In the window: click a shop unit to buy it, click a board unit to sell it, shift
 
 ## Ideas
 
-Triples/upgrades, hero powers, keywords (deathrattle, taunt), PvP between players via addon messages, saved high scores.
+Keywords (deathrattle, taunt), PvP between players via addon messages, saved high scores.

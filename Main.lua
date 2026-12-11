@@ -7,7 +7,7 @@ local function say(msg)
 end
 
 local function help()
-  say("Commands: /fbb (toggle window), /fbb new, /fbb roll, /fbb buy <n>, /fbb sell <n>, /fbb fight")
+  say("Commands: /fbb (toggle window), /fbb new, /fbb roll, /fbb buy <n>, /fbb sell <n>, /fbb fight, /fbb hero [n], /fbb power [n]")
 end
 
 SLASH_FBB1 = "/fbb"
@@ -35,7 +35,21 @@ SlashCmdList["FBB"] = function(msg)
     local ok, err = FBB.RollShop(false)
     if not ok then say(err) end
   elseif cmd == "buy" and n then
-    local ok, err = FBB.Buy(n)
+    local ok, err, golden = FBB.Buy(n)
+    if not ok then say(err) end
+    if golden then say("Triple! " .. golden.name .. " is now golden.") end
+  elseif cmd == "hero" then
+    if n then
+      local ok, err = FBB.SetHero(n)
+      if not ok then say(err) else say("New game as " .. FBB.HEROES[n].name .. ".") end
+    else
+      for i = 1, table.getn(FBB.HEROES) do
+        local h = FBB.HEROES[i]
+        say(i .. ". " .. h.name .. " - " .. h.power .. " (" .. h.cost .. "g): " .. h.desc)
+      end
+    end
+  elseif cmd == "power" then
+    local ok, err = FBB.UsePower(n)
     if not ok then say(err) end
   elseif cmd == "sell" and n then
     local ok, err = FBB.Sell(n)
