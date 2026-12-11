@@ -124,8 +124,9 @@ local function build()
 
   for i = 1, FBB.SHOP_SIZE do
     shopButtons[i] = makeUnitButton(frame, 24 + (i - 1) * 124, -86, function()
-      local ok, err, golden = FBB.Buy(i)
+      local ok, err, golden, bcMsg = FBB.Buy(i)
       if not ok then DEFAULT_CHAT_FRAME:AddMessage("|cffff8800FBB:|r " .. err) end
+      if bcMsg then DEFAULT_CHAT_FRAME:AddMessage("|cff33ccffFBB:|r " .. bcMsg) end
       if golden then DEFAULT_CHAT_FRAME:AddMessage("|cffffd100FBB:|r Triple! " .. golden.name .. " is now golden.") end
       FBB.Refresh()
     end, function() return FBB.state and FBB.state.shop[i] end)

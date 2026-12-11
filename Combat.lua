@@ -28,13 +28,18 @@ local function pickTarget(units)
 end
 
 -- Divine Shield eats the first hit that would deal damage.
-local function takeDamage(unit, dmg, log)
+-- Poison kills whatever it actually damages (a popped shield blocks it).
+local function takeDamage(unit, dmg, log, poisonous)
   if dmg > 0 and unit.shield then
     unit.shield = false
     table.insert(log, "  " .. unit.name .. "'s Divine Shield pops.")
     return
   end
   unit.hp = unit.hp - dmg
+  if poisonous and dmg > 0 and unit.hp > 0 then
+    unit.hp = 0
+    table.insert(log, "  " .. unit.name .. " is poisoned.")
+  end
 end
 
 local function triggerDeathrattle(sd, idx, unit, log)
@@ -59,6 +64,7 @@ end
 
 -- Simulates a fight between two boards. Units attack left to right, alternating sides.
 -- Each attacker hits a random living enemy (taunt units first) and both deal damage to each other.
+-- Windfury units swing twice; poisonous units kill whatever they damage.
 -- Returns result table: { winner = "player"|"enemy"|"draw", survivors = n, log = { ... } }
 function FBB.Fight(playerBoard, enemyBoard)
   local p = { units = FBB.WithSynergies(playerBoard), ptr = 1 }
@@ -80,27 +86,34 @@ function FBB.Fight(playerBoard, enemyBoard)
 
     local atkIdx = atk.ptr
     local attacker = atk.units[atkIdx]
-    local defIdx = pickTarget(def.units)
-    local defender = def.units[defIdx]
+    local swings = 1
+    if attacker.windfury then swings = 2 end
 
-    table.insert(log, attacker.name .. " (" .. attacker.atk .. ") hits " .. defender.name .. " (" .. defender.atk .. ")")
-    local aDmg, dDmg = attacker.atk, defender.atk
-    takeDamage(defender, aDmg, log)
-    takeDamage(attacker, dDmg, log)
+    for swing = 1, swings do
+      if table.getn(def.units) == 0 then break end
+      local defIdx = pickTarget(def.units)
+      local defender = def.units[defIdx]
 
-    local atkDied = attacker.hp <= 0
-    -- A surviving attacker passes the turn to the next unit in line.
-    if not atkDied then atk.ptr = atkIdx + 1 end
+      table.insert(log, attacker.name .. " (" .. attacker.atk .. ") hits " .. defender.name .. " (" .. defender.atk .. ")")
+      local aDmg, dDmg = attacker.atk, defender.atk
+      takeDamage(defender, aDmg, log, attacker.poison)
+      takeDamage(attacker, dDmg, log, defender.poison)
 
-    if defender.hp <= 0 then
-      table.insert(log, "  " .. defender.name .. " dies.")
-      removeAt(def, defIdx)
-      triggerDeathrattle(def, defIdx, defender, log)
-    end
-    if atkDied then
-      table.insert(log, "  " .. attacker.name .. " dies.")
-      removeAt(atk, atkIdx)
-      triggerDeathrattle(atk, atkIdx, attacker, log)
+      local atkDied = attacker.hp <= 0
+      -- A surviving attacker passes the turn to the next unit in line.
+      if not atkDied then atk.ptr = atkIdx + 1 end
+
+      if defender.hp <= 0 then
+        table.insert(log, "  " .. defender.name .. " dies.")
+        removeAt(def, defIdx)
+        triggerDeathrattle(def, defIdx, defender, log)
+      end
+      if atkDied then
+        table.insert(log, "  " .. attacker.name .. " dies.")
+        removeAt(atk, atkIdx)
+        triggerDeathrattle(atk, atkIdx, attacker, log)
+        break
+      end
     end
 
     pTurn = not pTurn

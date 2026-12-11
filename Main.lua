@@ -35,8 +35,9 @@ SlashCmdList["FBB"] = function(msg)
     local ok, err = FBB.RollShop(false)
     if not ok then say(err) end
   elseif cmd == "buy" and n then
-    local ok, err, golden = FBB.Buy(n)
+    local ok, err, golden, bcMsg = FBB.Buy(n)
     if not ok then say(err) end
+    if bcMsg then say(bcMsg) end
     if golden then say("Triple! " .. golden.name .. " is now golden.") end
   elseif cmd == "hero" then
     if n then

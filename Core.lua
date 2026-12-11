@@ -19,7 +19,7 @@ FBB.UNITS = {
     dr = { kind = "summon", name = "Murloc Scout", atk = 1, hp = 1 } },
   { name = "Murloc Warleader",  atk = 3, hp = 3, tier = 2, trait = "Murloc" },
   { name = "Defias Thug",       atk = 2, hp = 2, tier = 1, trait = "Defias" },
-  { name = "Defias Cutpurse",   atk = 3, hp = 1, tier = 1, trait = "Defias", shield = true },
+  { name = "Defias Cutpurse",   atk = 3, hp = 1, tier = 1, trait = "Defias", windfury = true },
   { name = "Defias Kingpin",    atk = 4, hp = 4, tier = 3, trait = "Defias", shield = true },
   { name = "Kobold Miner",      atk = 1, hp = 3, tier = 1, trait = "Kobold", taunt = true },
   { name = "Kobold Geomancer",  atk = 2, hp = 4, tier = 2, trait = "Kobold", taunt = true },
@@ -31,6 +31,13 @@ FBB.UNITS = {
     dr = { kind = "buff", atk = 1, hp = 1 } },
   { name = "Fel Golem",         atk = 5, hp = 5, tier = 3, trait = "Construct",
     dr = { kind = "summon", name = "Fel Remnant", atk = 2, hp = 2 } },
+  { name = "Cave Spider",       atk = 1, hp = 2, tier = 1, trait = "Beast", poison = true },
+  { name = "Harpy Screecher",   atk = 2, hp = 3, tier = 2, trait = "Beast", windfury = true },
+  { name = "Black Widow",       atk = 3, hp = 3, tier = 3, trait = "Beast", poison = true },
+  { name = "Goblin Merchant",   atk = 1, hp = 2, tier = 1, trait = "Goblin",
+    bc = { kind = "gold", amount = 1 } },
+  { name = "Goblin Alchemist",  atk = 2, hp = 3, tier = 2, trait = "Goblin",
+    bc = { kind = "buff", atk = 1, hp = 1 } },
 }
 
 -- Same trait on board: 2+ units gives each of them +1/+1, 4+ gives +2/+2.
@@ -40,9 +47,13 @@ FBB.state = nil
 
 local function copyUnit(u)
   local c = { name = u.name, atk = u.atk, hp = u.hp, maxhp = u.hp, tier = u.tier, trait = u.trait,
-              golden = u.golden, taunt = u.taunt, shield = u.shield }
+              golden = u.golden, taunt = u.taunt, shield = u.shield,
+              windfury = u.windfury, poison = u.poison }
   if u.dr then
     c.dr = { kind = u.dr.kind, name = u.dr.name, atk = u.dr.atk, hp = u.dr.hp }
+  end
+  if u.bc then
+    c.bc = { kind = u.bc.kind, atk = u.bc.atk, hp = u.bc.hp, amount = u.bc.amount }
   end
   return c
 end
@@ -60,6 +71,15 @@ function FBB.KeywordText(u)
   local parts = {}
   if u.taunt then table.insert(parts, "Taunt: enemies must attack this unit first.") end
   if u.shield then table.insert(parts, "Divine Shield: ignores the first hit.") end
+  if u.windfury then table.insert(parts, "Windfury: attacks twice each turn.") end
+  if u.poison then table.insert(parts, "Poisonous: kills any unit it damages.") end
+  if u.bc then
+    if u.bc.kind == "gold" then
+      table.insert(parts, "Battlecry: gain " .. u.bc.amount .. " gold when bought.")
+    elseif u.bc.kind == "buff" then
+      table.insert(parts, "Battlecry: give a random other unit +" .. u.bc.atk .. "/+" .. u.bc.hp .. " when bought.")
+    end
+  end
   if u.dr then
     if u.dr.kind == "summon" then
       table.insert(parts, "Deathrattle: summon a " .. u.dr.atk .. "/" .. u.dr.hp .. " " .. u.dr.name .. ".")
@@ -74,6 +94,9 @@ function FBB.KeywordTag(u)
   local tag = ""
   if u.taunt then tag = tag .. "T " end
   if u.shield then tag = tag .. "S " end
+  if u.windfury then tag = tag .. "W " end
+  if u.poison then tag = tag .. "P " end
+  if u.bc then tag = tag .. "BC " end
   if u.dr then tag = tag .. "DR " end
   return tag
 end
@@ -169,11 +192,39 @@ function FBB.TryTriple(name)
     g.dr.atk = g.dr.atk * 2
     g.dr.hp = g.dr.hp * 2
   end
+  if g.bc then
+    if g.bc.atk then g.bc.atk = g.bc.atk * 2 end
+    if g.bc.hp then g.bc.hp = g.bc.hp * 2 end
+    if g.bc.amount then g.bc.amount = g.bc.amount * 2 end
+  end
   g.atk = atk
   g.hp = hp
   g.maxhp = hp
   table.insert(b, idx[1], g)
   return g
+end
+
+-- Battlecry fires once when the unit is bought. Returns a message or nil.
+function FBB.TriggerBattlecry(unit)
+  local bc = unit.bc
+  if not bc then return nil end
+  local s = FBB.state
+  if bc.kind == "gold" then
+    s.gold = s.gold + bc.amount
+    return unit.name .. " battlecry: +" .. bc.amount .. " gold."
+  elseif bc.kind == "buff" then
+    local others = {}
+    for i = 1, table.getn(s.board) do
+      if s.board[i] ~= unit then table.insert(others, s.board[i]) end
+    end
+    if table.getn(others) == 0 then return unit.name .. " battlecry: no other unit to buff." end
+    local t = others[math.random(1, table.getn(others))]
+    t.atk = t.atk + bc.atk
+    t.hp = t.hp + bc.hp
+    t.maxhp = t.hp
+    return unit.name .. " battlecry: " .. t.name .. " gets +" .. bc.atk .. "/+" .. bc.hp .. "."
+  end
+  return nil
 end
 
 function FBB.Buy(slot)
@@ -191,9 +242,9 @@ function FBB.Buy(slot)
   if s.haggle then s.haggle = false end
   table.insert(s.board, unit)
   table.remove(s.shop, slot)
+  local msg = FBB.TriggerBattlecry(unit)
   local g = FBB.TryTriple(unit.name)
-  if g then return true, nil, g end
-  return true
+  return true, nil, g, msg
 end
 
 function FBB.Sell(slot)
