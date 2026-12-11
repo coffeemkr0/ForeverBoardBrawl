@@ -15,6 +15,9 @@ for f in files:
 for f in glob.glob("*.lua"):
     if f not in files:
         errors.append(f + " is not listed in the .toc")
+icon = next((l.split(":", 1)[1].strip() for l in toc if l.startswith("## IconTexture:")), None)
+if not icon or not os.path.isfile(icon.replace("Interface\\AddOns\\ForeverBoardBrawl\\", "").replace("\\", "/") + ".tga"):
+    errors.append("the .toc IconTexture does not point at a file in Textures/")
 version = next((l.split(":", 1)[1].strip() for l in toc if l.startswith("## Version:")), None)
 if not version:
     errors.append("no ## Version: line")
@@ -36,7 +39,7 @@ names = re.findall(r'\{ name = "([^"]+)",\s+atk = ', core) + re.findall(r'kind =
 for n in names:
     if '["%s"]' % n not in art:
         errors.append("no portrait for " + n)
-for f in ("Textures/Units.tga",) + tuple("Sounds/%s.ogg" % s for s in (
+for f in ("Textures/Units.tga", "Textures/AddonIcon.tga", "Textures/MinimapIcon.tga") + tuple("Sounds/%s.ogg" % s for s in (
         "swing", "hit", "crit", "shield", "death", "summon", "win", "lose", "click", "start")):
     if not os.path.isfile(f):
         errors.append("missing " + f)

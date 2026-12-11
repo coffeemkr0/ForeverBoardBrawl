@@ -73,6 +73,9 @@ function M.GetScript(s, name) return s._scripts[name] end
 function M.HookScript() end
 function M.RegisterForClicks() end
 function M.RegisterForDrag() end
+function M.SetHighlightTexture() end
+function M.GetCenter(s) return 900, 600 end
+function M.GetEffectiveScale() return 1 end
 function M.RegisterEvent() end
 function M.EnableMouse() end
 function M.SetMovable() end
@@ -107,6 +110,12 @@ UIParent = new("frame", nil)
 UIParent._w = 1024; UIParent._h = 768
 UIParent._points = {}
 
+Minimap = new("frame", UIParent)
+Minimap._w = 140; Minimap._h = 140; Minimap._points = {}
+CURSOR = { 960, 600 }
+function GetCursorPosition() return CURSOR[1], CURSOR[2] end
+tinsert = table.insert
+
 GameTooltip = setmetatable({}, { __index = function(t, k) return function() end end })
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) CHAT = (CHAT or "") .. m .. "\n" end }
 UISpecialFrames = {}
@@ -121,7 +130,7 @@ function DUMP_NODES()
 end
 '''
 lua.execute(MOCK)
-for f in ["Core.lua", "Art.lua", "Combat.lua", "UI.lua", "Main.lua"]:
+for f in ["Core.lua", "Art.lua", "Combat.lua", "UI.lua", "Minimap.lua", "Main.lua"]:
     lua.execute(open(ROOT + f).read())
 
 HELP = lua.execute('''

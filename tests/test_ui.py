@@ -42,4 +42,26 @@ bad = lua.eval('''(function() local bad=0
   for _, n in ipairs(DUMP_NODES()) do if n._kind=="button" and n.bx then
     local p=n._points[1]; if p and (math.abs(p.x-n.bx)>0.01 or math.abs(p.y-n.by)>0.01) then bad=bad+1 end end end return bad end)()''')
 assert bad == 0, "%d arena cards did not return home" % bad
+
+# minimap button: placed on the ring, drag stores an angle, click toggles the window, menu builds
+lua.execute("FBB_Save = FBB_Save or {}; FBB.UpdateMinimap()")
+lua.execute("""
+local b
+for _, n in ipairs(DUMP_NODES()) do if n._kind=="button" and n._scripts.OnDragStart then b = n end end
+assert(b, "minimap button missing")
+assert(b._shown ~= false)
+local p = b._points[1]
+assert(p and math.abs(p.x) + math.abs(p.y) > 60, "button is not on the minimap ring")
+b._scripts.OnDragStart()
+CURSOR = { 900, 700 }                       -- straight above the centre
+b._scripts.OnUpdate(b, 0.1)
+b._scripts.OnDragStop()
+assert(math.abs(FBB_Save.minimap.angle - 90) < 0.01, "angle " .. tostring(FBB_Save.minimap.angle))
+b.lastDrag = nil; b.dragging = false
+local was = FBB.state and 1
+b._scripts.OnClick(b, "RightButton")        -- opens the menu without error
+b._scripts.OnEnter()
+FBB.ToggleMinimapButton(); assert(FBB_Save.minimap.hide == true)
+FBB.ToggleMinimapButton(); assert(not FBB_Save.minimap.hide)
+""")
 print("ALL OK")

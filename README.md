@@ -28,6 +28,7 @@ Download the latest **ForeverBoardBrawl-x.y.z.zip** from the [latest release](ht
 | `/fbb fight` | Fight this round's opponent |
 | `/fbb hero [n]` | List heroes, or switch to hero n (restarts the game) |
 | `/fbb scale <0.5-1.6>` | Resize the window (saved) |
+| `/fbb minimap` | Show or hide the minimap button (click it to play, right-click for a menu, drag to move it) |
 | `/fbb anim on\|off` | Turn the battle replay on or off |
 | `/fbb sound on\|off` | Turn sound effects on or off |
 | `/fbb freeze` | Keep this shop for next round instead of rerolling it |
@@ -77,6 +78,8 @@ Games played, round wins and your best round are saved between sessions in the `
 - `UI.lua`: game window
 - `Sounds/*.ogg`: synthesised battle sound effects
 - `scripts/make_sounds.py`: sound generator (needs ffmpeg)
+- `Minimap.lua`: minimap button
+- `Textures/AddonIcon.tga`, `Textures/MinimapIcon.tga`: icons (`scripts/make_icon.py`)
 - `Textures/Units.tga`: generated portrait atlas (1024x1024, 128px cells)
 - `scripts/make_art.py`: portrait generator
 - `Main.lua`: slash commands

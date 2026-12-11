@@ -2,11 +2,13 @@
 ## Title: Forever Board Brawl
 ## Notes: An auto battler minigame. Recruit a crew, arrange your board, and watch it brawl. Type /fbb to play.
 ## Author: coffeemkr0
+## IconTexture: Interface\AddOns\ForeverBoardBrawl\Textures\AddonIcon
 ## SavedVariables: FBB_Save
-## Version: 1.0.0
+## Version: 1.1.0
 
 Core.lua
 Art.lua
 Combat.lua
 UI.lua
+Minimap.lua
 Main.lua

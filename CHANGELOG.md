@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+- **Minimap button.** Left-click plays (opens or closes the window), right-click opens a small menu (play, new game, sound on/off, battle replay on/off, hide the button), and you can drag it around the minimap. The tooltip shows your best round. `/fbb minimap` hides or shows it, and its position is saved.
+- **A proper icon** for the AddOn list (crossed swords over a shield with a little three-tile board) and a matching minimap icon, drawn by `scripts/make_icon.py`.
+
 ## 1.0.0
 First release. An auto battler for the WoW Forever client, inspired by Hearthstone Battlegrounds and TFT.
 
