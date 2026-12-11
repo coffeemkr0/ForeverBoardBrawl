@@ -38,6 +38,26 @@ FBB.UNITS = {
     bc = { kind = "gold", amount = 1 } },
   { name = "Goblin Alchemist",  atk = 2, hp = 3, tier = 2, trait = "Goblin",
     bc = { kind = "buff", atk = 1, hp = 1 } },
+  -- More tier 1-3
+  { name = "Murloc Hatchling",  atk = 1, hp = 2, tier = 1, trait = "Murloc",
+    bc = { kind = "buff", atk = 1, hp = 0 } },
+  { name = "Gnoll Pup",         atk = 2, hp = 2, tier = 1, trait = "Gnoll" },
+  { name = "Defias Enforcer",   atk = 3, hp = 4, tier = 2, trait = "Defias", taunt = true },
+  { name = "Kobold Tunneler",   atk = 2, hp = 2, tier = 2, trait = "Kobold",
+    dr = { kind = "buff", atk = 1, hp = 1 } },
+  { name = "Venomhide Raptor",  atk = 3, hp = 2, tier = 2, trait = "Beast", poison = true },
+  { name = "Murloc Tidecaller", atk = 3, hp = 4, tier = 3, trait = "Murloc", windfury = true },
+  { name = "Goblin Shredder",   atk = 4, hp = 4, tier = 3, trait = "Goblin", shield = true },
+  -- Tier 4 (unlocks at round 10)
+  { name = "Gnoll Chieftain",   atk = 6, hp = 7, tier = 4, trait = "Gnoll", taunt = true },
+  { name = "Edwin VanCleef",    atk = 6, hp = 5, tier = 4, trait = "Defias", windfury = true, shield = true },
+  { name = "Murloc Tidal Lord", atk = 5, hp = 6, tier = 4, trait = "Murloc",
+    dr = { kind = "summon", name = "Murloc Brute", atk = 3, hp = 3 } },
+  { name = "Mechano-Tank",      atk = 5, hp = 7, tier = 4, trait = "Construct", taunt = true,
+    dr = { kind = "summon", name = "Spare Parts", atk = 2, hp = 2 } },
+  { name = "Elder Broodmother", atk = 5, hp = 5, tier = 4, trait = "Beast", poison = true, windfury = true },
+  { name = "Goblin Tycoon",     atk = 3, hp = 6, tier = 4, trait = "Goblin", shield = true,
+    bc = { kind = "gold", amount = 2 } },
 }
 
 -- Same trait on board: 2+ units gives each of them +1/+1, 4+ gives +2/+2.
@@ -109,6 +129,12 @@ FBB.HEROES = {
     desc = "Give a board unit +2 attack permanently." },
   { name = "Baron Rivenbark", power = "Haggle", cost = 0, needsTarget = false,
     desc = "Your next purchase this round costs 1 gold." },
+  { name = "Venomancer Sssira", power = "Venom Coat", cost = 2, needsTarget = true,
+    desc = "Give a board unit Poisonous." },
+  { name = "Stormcaller Rotok", power = "Windwalk", cost = 2, needsTarget = true,
+    desc = "Give a board unit Windfury." },
+  { name = "Shieldmaiden Brann", power = "Fortify", cost = 1, needsTarget = true,
+    desc = "Give a board unit Taunt." },
 }
 
 function FBB.NewGame(heroIdx)
@@ -135,7 +161,7 @@ end
 
 function FBB.MaxTierForRound(round)
   local t = 1 + math.floor((round - 1) / 3)
-  if t > 3 then t = 3 end
+  if t > 4 then t = 4 end
   return t
 end
 
@@ -350,6 +376,12 @@ function FBB.UsePower(target)
       u.maxhp = u.hp
     elseif h.power == "Overclock" then
       u.atk = u.atk + 2
+    elseif h.power == "Venom Coat" then
+      u.poison = true
+    elseif h.power == "Windwalk" then
+      u.windfury = true
+    elseif h.power == "Fortify" then
+      u.taunt = true
     end
   elseif h.power == "Haggle" then
     s.haggle = true

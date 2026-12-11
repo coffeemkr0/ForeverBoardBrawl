@@ -23,12 +23,12 @@ Copy this folder into `Interface/AddOns/` as `ForeverBoardBrawl`, then restart t
 
 In the window: click a shop unit to buy it, click a board unit to sell it, shift-click a board unit to move it left. Leftmost units attack first.
 
-## Rules (v0.4)
+## Rules (v0.5)
 
 - 30 health, 7 board slots, 4 shop slots.
 - Same-trait synergy: 2 units of a trait get +1/+1, 4 get +2/+2.
 - Losing a round costs health equal to the round tier plus the enemy survivors.
-- Shop tier unlocks every 3 rounds.
+- Shop tier unlocks every 3 rounds, up to tier 4 at round 10. 30 units across 6 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin).
 - Triples: three plain copies of a unit merge into one golden unit (double base stats plus all buffs). You can buy a third copy even with a full board.
 - Keywords (hover a unit for details, tags show on the card as T, S, W, P, BC, DR):
   - **Taunt (T):** enemies must attack taunt units first.
@@ -41,6 +41,9 @@ In the window: click a shop unit to buy it, click a board unit to sell it, shift
   - Warlord Gor'zul, Rally (2g): +1/+1 to a board unit
   - Tinker Sprocketwick, Overclock (1g): +2 attack to a board unit
   - Baron Rivenbark, Haggle (free): your next purchase costs 1g
+  - Venomancer Sssira, Venom Coat (2g): a board unit gains Poisonous
+  - Stormcaller Rotok, Windwalk (2g): a board unit gains Windfury
+  - Shieldmaiden Brann, Fortify (1g): a board unit gains Taunt
 
 ## Layout
 
@@ -56,4 +59,4 @@ In the window: click a shop unit to buy it, click a board unit to sell it, shift
 
 ## Ideas
 
-More keywords (reborn, magnetic, start-of-combat), PvP between players via addon messages, saved high scores.
+More keywords (reborn, start-of-combat), PvP between players via addon messages, saved high scores.

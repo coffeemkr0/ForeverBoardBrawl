@@ -2,7 +2,7 @@
 ## Title: Forever Board Brawl
 ## Notes: An auto battler minigame. Recruit a crew, arrange your board, and watch it brawl. Type /fbb to play.
 ## Author: coffeemkr0
-## Version: 0.4.0
+## Version: 0.5.0
 
 Core.lua
 Combat.lua
