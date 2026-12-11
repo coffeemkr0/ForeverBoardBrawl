@@ -67,6 +67,8 @@ Games played, round wins and your best round are saved between sessions in the `
 - `Combat.lua`: fight simulation (no WoW API calls)
 - `Art.lua`: generated portrait atlas index (do not edit by hand)
 - `UI.lua`: game window
+- `Sounds/*.ogg`: synthesised battle sound effects
+- `scripts/make_sounds.py`: sound generator (needs ffmpeg)
 - `Textures/Units.tga`: generated portrait atlas (1024x1024, 128px cells)
 - `scripts/make_art.py`: portrait generator
 - `Main.lua`: slash commands
@@ -81,6 +83,10 @@ python3 scripts/make_art.py --sheet   # rewrites Textures/Units.tga and Art.lua,
 ```
 
 The script reads `Core.lua` and fails if any unit or hero has no portrait. Units missing from the atlas fall back to a coloured trait icon.
+
+## Sound
+
+The effects (swing, hit, crit, shield, death, summon, start, win, lose, coin, click) are synthesised by `scripts/make_sounds.py` into `Sounds/`, so they are original. Edit the script and run `python3 scripts/make_sounds.py` (needs `ffmpeg`) to change them. If a file cannot play, a stock client sound is used instead. `/fbb sound off` mutes everything.
 
 ## Notes
 

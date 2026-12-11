@@ -1048,7 +1048,7 @@ end
 ---------------------------------------------------------------------------
 -- Battle replay: the fight is recorded as snapshots (see Combat.lua) and played back on an arena.
 ---------------------------------------------------------------------------
-local STEP = 0.5          -- seconds per recorded frame at speed 1
+local STEP = 1.1          -- seconds per recorded frame at speed 1
 local SPEEDS = { 1, 2, 4 }
 
 local function arenaCard(row, i)
@@ -1056,32 +1056,34 @@ local function arenaCard(row, i)
 end
 
 ---------------------------------------------------------------------------
--- Sound. Uses stock client sounds by SOUNDKIT name (numeric fallbacks); a missing id is simply silent.
--- Tune the table to taste, or turn it off with /fbb sound off.
+-- Sound. The effects are our own files in Sounds/ (made by scripts/make_sounds.py). If a file can't
+-- play, a stock client sound is used instead. /fbb sound off mutes everything.
 ---------------------------------------------------------------------------
-local SFX = {
-  swing   = { "IG_CHARACTER_INFO_TAB", 841 },
-  hit     = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 },
-  crit    = { "IG_ABILITY_ICON_DROP", 1 },
-  shield  = { "IG_BACKPACK_COIN_SELECT", 1 },
-  death   = { "IG_MAINMENU_CLOSE", 851 },
-  summon  = { "IG_MAINMENU_OPEN", 850 },
-  win     = { "IG_QUEST_LIST_COMPLETE", 878 },
-  lose    = { "RAID_WARNING", 8959 },
-  coin    = { "LOOT_WINDOW_COIN_SOUND", 120 },
-  click   = { "IG_CHARACTER_INFO_TAB", 841 },
-  start   = { "READY_CHECK", 8960 },
+local SOUND_DIR = "Interface\\AddOns\\ForeverBoardBrawl\\Sounds\\"
+local STOCK = {
+  swing = { "IG_CHARACTER_INFO_TAB", 841 }, hit = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 },
+  crit = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 }, shield = { "IG_BACKPACK_COIN_SELECT", 1 },
+  death = { "IG_MAINMENU_CLOSE", 851 }, summon = { "IG_MAINMENU_OPEN", 850 },
+  win = { "IG_QUEST_LIST_COMPLETE", 878 }, lose = { "RAID_WARNING", 8959 },
+  coin = { "LOOT_WINDOW_COIN_SOUND", 120 }, click = { "IG_CHARACTER_INFO_TAB", 841 },
+  start = { "READY_CHECK", 8960 },
 }
 local lastSfx = 0
 local function sfx(kind)
   if FBB_Save and FBB_Save.sound == false then return end
-  local e = SFX[kind]
-  if not e or not PlaySound then return end
+  local fallback = STOCK[kind]
+  if not fallback then return end
   local now = GetTime and GetTime() or 0
-  if kind ~= "win" and kind ~= "lose" and now - lastSfx < 0.06 then return end
+  if kind ~= "win" and kind ~= "lose" and now - lastSfx < 0.05 then return end
   lastSfx = now
-  local id = (SOUNDKIT and SOUNDKIT[e[1]]) or e[2]
-  pcall(PlaySound, id, "SFX")
+  if PlaySoundFile then
+    local ok, willPlay = pcall(PlaySoundFile, SOUND_DIR .. kind .. ".ogg", "SFX")
+    if ok and willPlay ~= false then return end
+  end
+  if PlaySound then
+    local id = (SOUNDKIT and SOUNDKIT[fallback[1]]) or fallback[2]
+    pcall(PlaySound, id, "SFX")
+  end
 end
 FBB.PlaySfx = sfx
 
@@ -1089,7 +1091,7 @@ FBB.PlaySfx = sfx
 -- Card animation: each arena card can carry one pending effect list (c.fx) that OnUpdate advances.
 -- Offsets are applied by re-anchoring the card from its stored home position (c.bx, c.by).
 ---------------------------------------------------------------------------
-local FLOAT_TIME = 0.9
+local FLOAT_TIME = 1.4
 local function addFx(card, kind, dur, a, b, delay)
   card.fx = card.fx or {}
   card.fx[#card.fx + 1] = { kind = kind, t = -(delay or 0), dur = dur, a = a, b = b }
@@ -1140,6 +1142,10 @@ local function clearFx(c)
   c:SetFrameLevel(c.baseLevel or 1)
 end
 
+-- Things that should land on contact (sound, flash, numbers) run a moment after the frame is shown.
+local timers = {}
+local function later(delay, fn) timers[#timers + 1] = { t = delay, fn = fn } end
+
 local function floatText(card, text, color, big)
   card.float:SetText(text)
   card.float:SetTextColor(color[1], color[2], color[3])
@@ -1184,7 +1190,7 @@ local function showFrame(fr, prev)
       for i = 1, #old do
         if not now[old[i].uid] then
           spawnGhost(old[i], arenaCard(row, i))
-          sfx("death")
+          later(0.3, function() sfx("death") end)
         end
       end
     end
@@ -1200,7 +1206,7 @@ local function showFrame(fr, prev)
   end
   if prev and atkCard and defCard and atkCard ~= defCard then
     clearFx(atkCard)
-    addFx(atkCard, "lunge", 0.32, (defCard.bx - atkCard.bx) * 0.5, (defCard.by - atkCard.by) * 0.55)
+    addFx(atkCard, "lunge", 0.6, (defCard.bx - atkCard.bx) * 0.5, (defCard.by - atkCard.by) * 0.55)
     atkCard:SetFrameLevel((atkCard.baseLevel or 1) + 6)
     sfx("swing")
   end
@@ -1216,7 +1222,7 @@ local function showFrame(fr, prev)
       setCard(c, u, nil, false, true)
       if u then
         if prev and not before[u.uid] then
-          addFx(c, "pop", 0.3)
+          addFx(c, "pop", 0.45)
           sfx("summon")
         end
         if u.uid == fr.atkUid then
@@ -1230,11 +1236,13 @@ local function showFrame(fr, prev)
         if old then
           if u.hp < old.hp then
             local dmg = old.hp - u.hp
-            floatText(c, "-" .. dmg, C.danger, dmg >= 6)
-            addFx(c, "shake", 0.28, nil, nil, 0.12)
-            startFlash(c)
-            sfx(dmg >= 6 and "crit" or "hit")
-          elseif old.shield and not u.shield then floatText(c, "shield", C.gold); sfx("shield"); addFx(c, "shake", 0.18, nil, nil, 0.12)
+            addFx(c, "shake", 0.45, nil, nil, 0.26)
+            later(0.26, function()
+              floatText(c, "-" .. dmg, C.danger, dmg >= 6)
+              startFlash(c)
+              sfx(dmg >= 6 and "crit" or "hit")
+            end)
+          elseif old.shield and not u.shield then addFx(c, "shake", 0.3, nil, nil, 0.26); later(0.26, function() floatText(c, "shield", C.gold); sfx("shield") end)
           elseif u.hp > old.hp then floatText(c, "+" .. (u.hp - old.hp), C.good)
           elseif u.atk > old.atk then floatText(c, "+" .. (u.atk - old.atk) .. " atk", C.good) end
         end
@@ -1259,6 +1267,7 @@ local function finishPlayback()
   local pb = playback
   if not pb or pb.done then return end
   pb.done = true
+  timers = {}
   local r = pb.result
   local last = pb.frames[#pb.frames]
   showFrame(last, nil)
@@ -1283,7 +1292,7 @@ local function finishPlayback()
 end
 
 startBattle = function(result, lines)
-  playback = { frames = result.frames, i = 0, t = STEP, speed = (FBB_Save and FBB_Save.speed) or 2,
+  playback = { frames = result.frames, i = 0, t = STEP, speed = (FBB_Save and FBB_Save.speedV == 2 and FBB_Save.speed) or 1,
                result = result, lines = lines, done = false }
   arena.result:Hide()
   arena.cont:Hide()
@@ -1304,6 +1313,7 @@ startBattle = function(result, lines)
     end
   end
   for _, g in ipairs(arena.ghost) do g.active = false; g:Hide() end
+  timers = {}
   sfx("start")
   arena.root:Show()
 end
@@ -1372,6 +1382,7 @@ buildArena = function()
     playback.speed = SPEEDS[idx]
     FBB_Save = FBB_Save or {}
     FBB_Save.speed = playback.speed
+    FBB_Save.speedV = 2
     arena.speed:SetLabel("Speed x" .. playback.speed)
   end, "default", 12)
   arena.speed:SetPoint("LEFT", arena.skip, "RIGHT", 10, 0)
@@ -1416,10 +1427,16 @@ buildArena = function()
         stepFx(c, dt)
       end
     end
+    local k = 1
+    while k <= #timers do
+      local tm = timers[k]
+      tm.t = tm.t - dt
+      if tm.t <= 0 then table.remove(timers, k); tm.fn() else k = k + 1 end
+    end
     for _, g in ipairs(arena.ghost) do
       if g.active then
         g.t = g.t + dt
-        local p = g.t / 0.55
+        local p = g.t / 0.9
         if p >= 1 then
           g.active = false
           g:Hide()
