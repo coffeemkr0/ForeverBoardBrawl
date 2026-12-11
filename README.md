@@ -64,8 +64,22 @@ Games played, round wins and your best round are saved between sessions in the `
 
 - `Core.lua`: state, shop, synergies (no WoW API calls)
 - `Combat.lua`: fight simulation (no WoW API calls)
+- `Art.lua`: generated portrait atlas index (do not edit by hand)
 - `UI.lua`: game window
+- `Textures/Units.tga`: generated portrait atlas (1024x1024, 128px cells)
+- `scripts/make_art.py`: portrait generator
 - `Main.lua`: slash commands
+
+## Art
+
+Every unit, token and hero has a portrait. They are drawn procedurally (no external assets) by `scripts/make_art.py` and packed into one atlas, so they are original and licence-free. To tweak or add art, edit the script and run:
+
+```bash
+pip install pillow
+python3 scripts/make_art.py --sheet   # rewrites Textures/Units.tga and Art.lua, previews in preview/units.png
+```
+
+The script reads `Core.lua` and fails if any unit or hero has no portrait. Units missing from the atlas fall back to a coloured trait icon.
 
 ## Notes
 

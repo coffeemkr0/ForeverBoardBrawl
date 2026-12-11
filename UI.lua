@@ -19,6 +19,20 @@ local W, H = 760, 560
 local PAD = 14
 local CARD_W, CARD_H, GAP = 96, 118, 8
 local SIDE_X, SIDE_W = 466, 280
+local ART_W, ART_H = 88, 66      -- portrait window on a card
+local ART_V0, ART_V1 = 0.09, 0.84  -- vertical slice of each 128px portrait that is shown (keeps the aspect)
+
+-- Texture and coordinates for a unit's (or hero's) portrait from the generated atlas (Art.lua).
+-- full = true returns the whole square instead of the card crop.
+local function artFor(name, full)
+  local A = FBB.ART
+  local e = A and A.index and A.index[name]
+  if not e then return nil end
+  local cs, sz = A.cell, A.size
+  local l, r = e[1] * cs / sz, (e[1] + 1) * cs / sz
+  if full then return A.atlas, l, r, e[2] * cs / sz, (e[2] + 1) * cs / sz end
+  return A.atlas, l, r, (e[2] * cs + ART_V0 * cs) / sz, (e[2] * cs + ART_V1 * cs) / sz
+end
 
 ---------------------------------------------------------------------------
 -- Palette
@@ -281,27 +295,24 @@ local function newCard(parent, x, y, kind, onClick)
   c.bg:SetTexture(WHITE)
   c.border = SquareBorder(c, "BORDER", 2)
 
-  -- a soft coloured wash behind the icon
-  c.wash = c:CreateTexture(nil, "BACKGROUND", nil, 1)
-  c.wash:SetTexture(WHITE)
-  c.wash:SetPoint("TOPLEFT", c, "TOPLEFT", 2, -2)
-  c.wash:SetPoint("TOPRIGHT", c, "TOPRIGHT", -2, -2)
-  c.wash:SetHeight(56)
-
-  c.iconRing = c:CreateTexture(nil, "ARTWORK")
-  c.iconRing:SetTexture(WHITE)
-  c.iconRing:SetWidth(44)
-  c.iconRing:SetHeight(44)
-  c.iconRing:SetPoint("TOP", c, "TOP", 0, -8)
-
+  -- portrait window; units without art fall back to a trait colour and icon
+  c.art = c:CreateTexture(nil, "ARTWORK")
+  c.art:SetWidth(ART_W)
+  c.art:SetHeight(ART_H)
+  c.art:SetPoint("TOP", c, "TOP", 0, -4)
+  c.artLine = c:CreateTexture(nil, "OVERLAY")
+  c.artLine:SetTexture(WHITE)
+  c.artLine:SetHeight(2)
+  c.artLine:SetPoint("BOTTOMLEFT", c.art, "BOTTOMLEFT", 0, 0)
+  c.artLine:SetPoint("BOTTOMRIGHT", c.art, "BOTTOMRIGHT", 0, 0)
   c.icon = c:CreateTexture(nil, "OVERLAY")
   c.icon:SetWidth(40)
   c.icon:SetHeight(40)
-  c.icon:SetPoint("TOP", c, "TOP", 0, -10)
+  c.icon:SetPoint("CENTER", c.art, "CENTER", 0, 0)
   c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
   c.name = Text(c, "", 10, C.text, CARD_W - 8, "CENTER")
-  c.name:SetPoint("TOP", c, "TOP", 0, -56)
+  c.name:SetPoint("TOP", c, "TOP", 0, -73)
   c.name:SetHeight(24)
   c.name:SetJustifyV("TOP")
 
@@ -311,7 +322,7 @@ local function newCard(parent, x, y, kind, onClick)
     chip:SetTexture(WHITE)
     chip:SetWidth(16)
     chip:SetHeight(14)
-    chip:SetPoint("TOPLEFT", c, "TOPLEFT", 5 + (i - 1) * 18, -82)
+    chip:SetPoint("TOPLEFT", c, "TOPLEFT", 8 + (i - 1) * 18, -50)
     local t = Text(c, "", 10, { 0.05, 0.05, 0.08 }, 16, "CENTER", true)
     t:SetPoint("CENTER", chip, "CENTER", 0, 0)
     c.chips[i] = { tex = chip, text = t }
@@ -378,7 +389,7 @@ local function setCard(c, unit, slot, targetable, noflash)
   if not unit then
     c.bg:SetVertexColor(0.07, 0.07, 0.10, 0.8)
     c.border:SetVertexColor(0.17, 0.18, 0.23, 1)
-    c.wash:Hide(); c.iconRing:Hide(); c.icon:Hide(); c.name:SetText(""); c.atkBg:Hide(); c.atk:SetText("")
+    c.art:Hide(); c.artLine:Hide(); c.icon:Hide(); c.name:SetText(""); c.atkBg:Hide(); c.atk:SetText("")
     c.hpBg:Hide(); c.hp:SetText(""); c.foot:SetText(""); c.star:SetText("")
     for i = 1, MAX_CHIPS do c.chips[i].tex:Hide(); c.chips[i].text:SetText("") end
     c.slotNum:SetText(slot and tostring(slot) or "")
@@ -395,12 +406,22 @@ local function setCard(c, unit, slot, targetable, noflash)
     c.border:SetVertexColor(tc[1], tc[2], tc[3], 1)
     c.star:SetText("")
   end
-  c.wash:Show()
-  c.wash:SetVertexColor(ti.color[1], ti.color[2], ti.color[3], 0.22)
-  c.iconRing:Show()
-  c.iconRing:SetVertexColor(ti.color[1], ti.color[2], ti.color[3], 1)
-  c.icon:Show()
-  c.icon:SetTexture(ti.icon)
+  c.art:Show()
+  c.artLine:Show()
+  c.artLine:SetVertexColor(ti.color[1], ti.color[2], ti.color[3], 1)
+  local tex, l, r, t, bt = artFor(unit.name)
+  if tex then
+    c.art:SetTexture(tex)
+    c.art:SetTexCoord(l, r, t, bt)
+    c.art:SetVertexColor(1, 1, 1, 1)
+    c.icon:Hide()
+  else
+    c.art:SetTexture(WHITE)
+    c.art:SetTexCoord(0, 1, 0, 1)
+    c.art:SetVertexColor(ti.color[1] * 0.35, ti.color[2] * 0.35, ti.color[3] * 0.35, 1)
+    c.icon:Show()
+    c.icon:SetTexture(ti.icon)
+  end
   c.name:SetText(unit.name)
   if unit.golden then
     c.name:SetTextColor(C.gold[1], C.gold[2], C.gold[3])
@@ -610,6 +631,14 @@ function FBB.Refresh()
 
   -- hero panel
   hero.name:SetText(h.name)
+  do
+    local tex, l, r, t, b = artFor(h.name, true)
+    if tex then
+      hero.portrait:SetTexture(tex)
+      hero.portrait:SetTexCoord(l, r, t, b)
+      hero.portrait:SetVertexColor(1, 1, 1, 1)
+    end
+  end
   hero.power:SetText(h.power)
   hero.cost:SetText(h.cost == 0 and "free" or (h.cost .. " gold"))
   hero.desc:SetText(h.desc)
@@ -898,18 +927,40 @@ local function build()
   local nxt = UI.Button(hp, ">", 22, 20, function() cycleHero(1) end, "default", 12)
   nxt:SetPoint("TOPRIGHT", hp, "TOPRIGHT", -10, -5)
   tip(nxt, "Next hero", "Switching hero starts a new game.")
-  hero.name = Text(hp, "", 14, C.accent, SIDE_W - 20)
-  hero.name:SetPoint("TOPLEFT", hp, "TOPLEFT", 10, -28)
-  hero.power = Text(hp, "", 12, C.gold, 150)
-  hero.power:SetPoint("TOPLEFT", hp, "TOPLEFT", 10, -50)
+  hero.portrait = hp:CreateTexture(nil, "ARTWORK")
+  hero.portrait:SetWidth(48)
+  hero.portrait:SetHeight(48)
+  hero.portrait:SetPoint("TOPLEFT", hp, "TOPLEFT", 10, -24)
+  hero.portrait:SetTexture(WHITE)
+  hero.portrait:SetVertexColor(0.1, 0.1, 0.12, 1)
+  do -- 1px accent frame drawn just outside the portrait
+    local function edge(p1, p2, w, h)
+      local e = hp:CreateTexture(nil, "BORDER")
+      e:SetTexture(WHITE)
+      e:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
+      e:SetPoint(p1, hero.portrait, p1, 0, 0)
+      e:SetPoint(p2, hero.portrait, p2, 0, 0)
+      if w then e:SetWidth(w) end
+      if h then e:SetHeight(h) end
+    end
+    local f = hp:CreateTexture(nil, "BACKGROUND")
+    f:SetTexture(WHITE)
+    f:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
+    f:SetPoint("TOPLEFT", hero.portrait, "TOPLEFT", -1, 1)
+    f:SetPoint("BOTTOMRIGHT", hero.portrait, "BOTTOMRIGHT", 1, -1)
+  end
+  hero.name = Text(hp, "", 14, C.accent, SIDE_W - 80)
+  hero.name:SetPoint("TOPLEFT", hp, "TOPLEFT", 68, -26)
+  hero.power = Text(hp, "", 12, C.gold, 110)
+  hero.power:SetPoint("TOPLEFT", hp, "TOPLEFT", 68, -46)
   hero.cost = Text(hp, "", 11, C.muted, 100, "RIGHT")
-  hero.cost:SetPoint("TOPRIGHT", hp, "TOPRIGHT", -10, -51)
+  hero.cost:SetPoint("TOPRIGHT", hp, "TOPRIGHT", -10, -47)
   hero.desc = Text(hp, "", 11, C.text, SIDE_W - 20)
-  hero.desc:SetPoint("TOPLEFT", hp, "TOPLEFT", 10, -70)
-  hero.desc:SetHeight(30)
+  hero.desc:SetPoint("TOPLEFT", hp, "TOPLEFT", 10, -78)
+  hero.desc:SetHeight(26)
   hero.desc:SetJustifyV("TOP")
-  hero.use = UI.Button(hp, "Use power", SIDE_W - 20, 26, function() doPower() end, "primary", 12)
-  hero.use:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT", 10, 10)
+  hero.use = UI.Button(hp, "Use power", SIDE_W - 20, 24, function() doPower() end, "primary", 12)
+  hero.use:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT", 10, 8)
 
   -- synergies
   local sp = Panel(frame, SIDE_X, -248, SIDE_W, 138, C.panel)
