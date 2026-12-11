@@ -48,7 +48,8 @@ function FBB.Refresh()
   end
 
   infoText:SetText("Round " .. s.round .. "   Health " .. s.health .. "   Gold " .. s.gold ..
-    "   W/L " .. s.wins .. "/" .. s.losses .. (s.over and "   GAME OVER" or ""))
+    "   W/L " .. s.wins .. "/" .. s.losses .. (s.over and "   GAME OVER" or "") ..
+    (FBB.BossForRound(s.round) and "   |cffff8800BOSS ROUND|r" or ""))
 
   local h = FBB.HEROES[s.hero]
   heroButton:SetText(h.name)
@@ -238,8 +239,10 @@ function FBB.DoFight()
     return
   end
   local lines = result.log
+  if result.boss then table.insert(lines, 1, "|cffff8800Boss round: " .. result.boss .. "!|r") end
   if result.winner == "player" then
     table.insert(lines, "|cff00ff00You win the round!|r")
+    if result.reward then table.insert(lines, "|cffffd100Boss reward: +" .. result.reward .. " gold next round.|r") end
   elseif result.winner == "enemy" then
     table.insert(lines, "|cffff0000You lose the round and take " .. result.damage .. " damage.|r")
   else

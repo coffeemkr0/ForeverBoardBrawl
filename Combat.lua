@@ -62,14 +62,54 @@ local function triggerDeathrattle(sd, idx, unit, log)
   end
 end
 
+-- Everything that happens when a unit dies: remove it, then deathrattle, then reborn.
+local function handleDeath(sd, idx, unit, log)
+  table.insert(log, "  " .. unit.name .. " dies.")
+  removeAt(sd, idx)
+  triggerDeathrattle(sd, idx, unit, log)
+  if unit.reborn and table.getn(sd.units) < FBB.MAX_BOARD then
+    local back = FBB.copyUnit(unit)
+    back.reborn = false
+    back.shield = false
+    back.hp = 1
+    back.maxhp = 1
+    if idx > table.getn(sd.units) + 1 then idx = table.getn(sd.units) + 1 end
+    insertAt(sd, idx, back)
+    table.insert(log, "  " .. unit.name .. " is reborn with 1 health.")
+  end
+end
+
+-- Start of combat: player units fire first, left to right, then the enemy's.
+local function startOfCombat(p, e, log)
+  local sides = { { p, e }, { e, p } }
+  for k = 1, 2 do
+    local mine, theirs = sides[k][1], sides[k][2]
+    local roster = {}
+    for i = 1, table.getn(mine.units) do table.insert(roster, mine.units[i]) end
+    for i = 1, table.getn(roster) do
+      local u = roster[i]
+      if u.soc and u.hp > 0 and table.getn(theirs.units) > 0 then
+        local ti = math.random(1, table.getn(theirs.units))
+        local target = theirs.units[ti]
+        table.insert(log, u.name .. " opens fire: " .. u.soc.dmg .. " damage to " .. target.name)
+        takeDamage(target, u.soc.dmg, log, false)
+        if target.hp <= 0 then handleDeath(theirs, ti, target, log) end
+      end
+    end
+  end
+end
+
 -- Simulates a fight between two boards. Units attack left to right, alternating sides.
 -- Each attacker hits a random living enemy (taunt units first) and both deal damage to each other.
 -- Windfury units swing twice; poisonous units kill whatever they damage.
+-- Start-of-combat effects fire first; reborn units return once with 1 health.
 -- Returns result table: { winner = "player"|"enemy"|"draw", survivors = n, log = { ... } }
 function FBB.Fight(playerBoard, enemyBoard)
   local p = { units = FBB.WithSynergies(playerBoard), ptr = 1 }
   local e = { units = enemyBoard, ptr = 1 }
   local log = {}
+
+  startOfCombat(p, e, log)
 
   -- The side with more units goes first; coin flip on ties.
   local pTurn
@@ -103,15 +143,9 @@ function FBB.Fight(playerBoard, enemyBoard)
       -- A surviving attacker passes the turn to the next unit in line.
       if not atkDied then atk.ptr = atkIdx + 1 end
 
-      if defender.hp <= 0 then
-        table.insert(log, "  " .. defender.name .. " dies.")
-        removeAt(def, defIdx)
-        triggerDeathrattle(def, defIdx, defender, log)
-      end
+      if defender.hp <= 0 then handleDeath(def, defIdx, defender, log) end
       if atkDied then
-        table.insert(log, "  " .. attacker.name .. " dies.")
-        removeAt(atk, atkIdx)
-        triggerDeathrattle(atk, atkIdx, attacker, log)
+        handleDeath(atk, atkIdx, attacker, log)
         break
       end
     end
@@ -140,8 +174,10 @@ function FBB.PlayRound()
   if s.over then return nil, "The game is over. Type /fbb new to start again." end
   if table.getn(s.board) == 0 then return nil, "Buy at least one unit before fighting." end
 
+  local boss = FBB.BossForRound(s.round)
   local enemy = FBB.MakeEnemy(s.round)
   local result = FBB.Fight(s.board, enemy)
+  result.boss = boss
 
   if result.winner == "enemy" then
     local dmg = FBB.MaxTierForRound(s.round) + result.survivors
@@ -153,6 +189,12 @@ function FBB.PlayRound()
     s.wins = s.wins + 1
   end
 
-  if not s.over then FBB.NextRound() end
+  if not s.over then
+    FBB.NextRound()
+    if boss and result.winner == "player" then
+      s.gold = s.gold + FBB.BOSS_REWARD
+      result.reward = FBB.BOSS_REWARD
+    end
+  end
   return result
 end

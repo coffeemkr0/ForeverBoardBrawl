@@ -48,7 +48,16 @@ FBB.UNITS = {
   { name = "Venomhide Raptor",  atk = 3, hp = 2, tier = 2, trait = "Beast", poison = true },
   { name = "Murloc Tidecaller", atk = 3, hp = 4, tier = 3, trait = "Murloc", windfury = true },
   { name = "Goblin Shredder",   atk = 4, hp = 4, tier = 3, trait = "Goblin", shield = true },
+  -- Undead and start-of-combat units
+  { name = "Risen Footman",     atk = 2, hp = 1, tier = 1, trait = "Undead", reborn = true },
+  { name = "Goblin Sapper",     atk = 2, hp = 1, tier = 1, trait = "Goblin", soc = { dmg = 1 } },
+  { name = "Bone Warden",       atk = 3, hp = 3, tier = 2, trait = "Undead", reborn = true, taunt = true },
+  { name = "Defias Bombardier", atk = 2, hp = 2, tier = 2, trait = "Defias", soc = { dmg = 2 } },
+  { name = "Scourge Necromancer", atk = 3, hp = 3, tier = 3, trait = "Undead", soc = { dmg = 2 } },
+  { name = "Fel Cannon",        atk = 3, hp = 3, tier = 3, trait = "Construct", soc = { dmg = 3 } },
   -- Tier 4 (unlocks at round 10)
+  { name = "Death Knight Champion", atk = 5, hp = 5, tier = 4, trait = "Undead", reborn = true, windfury = true },
+  { name = "Molten Colossus",   atk = 4, hp = 8, tier = 4, trait = "Construct", taunt = true, soc = { dmg = 4 } },
   { name = "Gnoll Chieftain",   atk = 6, hp = 7, tier = 4, trait = "Gnoll", taunt = true },
   { name = "Edwin VanCleef",    atk = 6, hp = 5, tier = 4, trait = "Defias", windfury = true, shield = true },
   { name = "Murloc Tidal Lord", atk = 5, hp = 6, tier = 4, trait = "Murloc",
@@ -68,12 +77,15 @@ FBB.state = nil
 local function copyUnit(u)
   local c = { name = u.name, atk = u.atk, hp = u.hp, maxhp = u.hp, tier = u.tier, trait = u.trait,
               golden = u.golden, taunt = u.taunt, shield = u.shield,
-              windfury = u.windfury, poison = u.poison }
+              windfury = u.windfury, poison = u.poison, reborn = u.reborn }
   if u.dr then
     c.dr = { kind = u.dr.kind, name = u.dr.name, atk = u.dr.atk, hp = u.dr.hp }
   end
   if u.bc then
     c.bc = { kind = u.bc.kind, atk = u.bc.atk, hp = u.bc.hp, amount = u.bc.amount }
+  end
+  if u.soc then
+    c.soc = { dmg = u.soc.dmg }
   end
   return c
 end
@@ -92,6 +104,8 @@ function FBB.KeywordText(u)
   if u.taunt then table.insert(parts, "Taunt: enemies must attack this unit first.") end
   if u.shield then table.insert(parts, "Divine Shield: ignores the first hit.") end
   if u.windfury then table.insert(parts, "Windfury: attacks twice each turn.") end
+  if u.reborn then table.insert(parts, "Reborn: returns once with 1 health after dying.") end
+  if u.soc then table.insert(parts, "Start of combat: deal " .. u.soc.dmg .. " damage to a random enemy.") end
   if u.poison then table.insert(parts, "Poisonous: kills any unit it damages.") end
   if u.bc then
     if u.bc.kind == "gold" then
@@ -115,6 +129,8 @@ function FBB.KeywordTag(u)
   if u.taunt then tag = tag .. "T " end
   if u.shield then tag = tag .. "S " end
   if u.windfury then tag = tag .. "W " end
+  if u.reborn then tag = tag .. "R " end
+  if u.soc then tag = tag .. "SoC " end
   if u.poison then tag = tag .. "P " end
   if u.bc then tag = tag .. "BC " end
   if u.dr then tag = tag .. "DR " end
@@ -218,6 +234,7 @@ function FBB.TryTriple(name)
     g.dr.atk = g.dr.atk * 2
     g.dr.hp = g.dr.hp * 2
   end
+  if g.soc then g.soc.dmg = g.soc.dmg * 2 end
   if g.bc then
     if g.bc.atk then g.bc.atk = g.bc.atk * 2 end
     if g.bc.hp then g.bc.hp = g.bc.hp * 2 end
@@ -320,6 +337,17 @@ function FBB.WithSynergies(board)
 end
 
 -- Build an AI opponent scaled to the round.
+-- Every 5th round is a boss fight: tougher board, and a gold bonus if you win.
+FBB.BOSSES = { "Hogger", "Edwin's Lieutenant", "Hakkar's Chosen", "The Lich King's Herald", "Kel'Thuzad", "Ragnaros" }
+FBB.BOSS_REWARD = 2
+
+function FBB.BossForRound(round)
+  if round < 5 or round - 5 * math.floor(round / 5) ~= 0 then return nil end
+  local i = math.floor(round / 5)
+  if i > table.getn(FBB.BOSSES) then i = table.getn(FBB.BOSSES) end
+  return FBB.BOSSES[i]
+end
+
 function FBB.MakeEnemy(round)
   local maxTier = FBB.MaxTierForRound(round)
   local pool = {}
@@ -335,6 +363,14 @@ function FBB.MakeEnemy(round)
     u.hp = u.hp + bonus
     u.maxhp = u.hp
     table.insert(enemy, u)
+  end
+  if FBB.BossForRound(round) then
+    for i = 1, table.getn(enemy) do
+      enemy[i].atk = enemy[i].atk + 2
+      enemy[i].hp = enemy[i].hp + 2
+      enemy[i].maxhp = enemy[i].hp
+    end
+    enemy[1].taunt = true
   end
   return enemy
 end

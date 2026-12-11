@@ -23,20 +23,23 @@ Copy this folder into `Interface/AddOns/` as `ForeverBoardBrawl`, then restart t
 
 In the window: click a shop unit to buy it, click a board unit to sell it, shift-click a board unit to move it left. Leftmost units attack first.
 
-## Rules (v0.5)
+## Rules (v0.6)
 
 - 30 health, 7 board slots, 4 shop slots.
 - Same-trait synergy: 2 units of a trait get +1/+1, 4 get +2/+2.
 - Losing a round costs health equal to the round tier plus the enemy survivors.
-- Shop tier unlocks every 3 rounds, up to tier 4 at round 10. 30 units across 7 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin).
+- Shop tier unlocks every 3 rounds, up to tier 4 at round 10. 38 units across 8 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin, Undead).
 - Triples: three plain copies of a unit merge into one golden unit (double base stats plus all buffs). You can buy a third copy even with a full board.
-- Keywords (hover a unit for details, tags show on the card as T, S, W, P, BC, DR):
+- Keywords (hover a unit for details, tags show on the card as T, S, W, P, R, SoC, BC, DR):
   - **Taunt (T):** enemies must attack taunt units first.
   - **Divine Shield (S):** ignores the first hit.
   - **Windfury (W):** attacks twice each turn.
   - **Poisonous (P):** kills any unit it damages (a Divine Shield blocks it once).
+  - **Reborn (R):** returns once with 1 health after dying, after its deathrattle.
+  - **Start of Combat (SoC):** deals damage to a random enemy before the first attack. Golden units double it.
   - **Battlecry (BC):** fires once when you buy the unit. Gains gold, or buffs a random other unit on your board. Golden units double it.
   - **Deathrattle (DR):** triggers on death. Summons a token in its place, or buffs your other units. Golden units double the effect.
+- Every 5th round is a boss fight (Hogger, Edwin's Lieutenant, ... Ragnaros). Boss boards are +2/+2 with a taunt up front. Beat one for +2 gold next round.
 - Hero powers, once per round:
   - Warlord Gor'zul, Rally (2g): +1/+1 to a board unit
   - Tinker Sprocketwick, Overclock (1g): +2 attack to a board unit
