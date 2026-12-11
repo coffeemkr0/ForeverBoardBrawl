@@ -1,7 +1,9 @@
 # Changelog
 
+## 1.2.1
+- **A soft glint instead of motion.** The portraits stay perfectly still; every so often (about once every 16 seconds per card) a faint highlight sweeps across a card's picture. It follows the battle replay setting (`/fbb anim off` stops it).
+
 ## 1.2.0
-- **Living portraits.** Card pictures now breathe: the portrait drifts gently up and down inside its window, each card on its own beat. It follows the battle replay setting (`/fbb anim off` stops it).
 - **Heroes with more character.** Gor'zul has a scar, war marks and shoulder plates; Sprocketwick stubble and an earring; Baron Rivenbark a monocle, chain and cigar; Sssira fangs and a forked tongue; Rotok a rune and shoulder plates; Brann braided beard and plates; Vael a scar and rune; Pip a bandolier and earring.
 
 ## 1.1.1

@@ -283,22 +283,38 @@ local function showTooltip(card)
   GameTooltip:Show()
 end
 
--- Every card is registered so the portraits can breathe (a slow vertical drift of the picture inside its window).
+-- Every card is registered so a soft glint can sweep across its portrait now and then. The picture itself never
+-- moves; the glint is rare (one sweep every ~16 seconds per card) and clipped to the portrait window.
 local allCards = {}
-local breathFrame
-local function startBreathing()
-  if breathFrame then return end
-  breathFrame = CreateFrame("Frame")
+local glintFrame
+local GLINT_EVERY, GLINT_TIME, GLINT_W = 16, 0.8, 26
+
+local function startGlints()
+  if glintFrame then return end
+  glintFrame = CreateFrame("Frame")
   local clock = 0
-  breathFrame:SetScript("OnUpdate", function(_, elapsed)
+  glintFrame:SetScript("OnUpdate", function(_, elapsed)
     clock = clock + elapsed
-    if FBB_Save and FBB_Save.anim == false then return end
+    local off = FBB_Save and FBB_Save.anim == false
     for i = 1, #allCards do
       local c = allCards[i]
-      local tc = c.artTC
-      if tc and c:IsVisible() then
-        local d = 0.016 * math.sin(clock * 1.5 + c.phase)
-        c.art:SetTexCoord(tc[1], tc[2], tc[3] + d, tc[4] + d)
+      local t = (clock + c.phase) % GLINT_EVERY
+      if not off and t < GLINT_TIME and c.art:IsShown() and c:IsVisible() then
+        local p = t / GLINT_TIME
+        local x = -GLINT_W + p * (ART_W + GLINT_W)          -- left edge of the band, relative to the window
+        local l, r = math.max(0, x), math.min(ART_W, x + GLINT_W)
+        if r > l then
+          c.glint:ClearAllPoints()
+          c.glint:SetPoint("TOPLEFT", c.art, "TOPLEFT", l, 0)
+          c.glint:SetWidth(r - l)
+          c.glint:SetHeight(ART_H - 2)
+          c.glint:SetVertexColor(1, 1, 1, 0.16 * math.sin(p * math.pi))
+          c.glint:Show()
+        else
+          c.glint:Hide()
+        end
+      elseif c.glint:IsShown() then
+        c.glint:Hide()
       end
     end
   end)
@@ -306,9 +322,9 @@ end
 
 local function newCard(parent, x, y, kind, onClick)
   local c = CreateFrame("Button", nil, parent)
-  c.phase = (#allCards * 1.7) % 6.28
+  c.phase = (#allCards * 1.37) % GLINT_EVERY
   allCards[#allCards + 1] = c
-  startBreathing()
+  startGlints()
   c:SetWidth(CARD_W)
   c:SetHeight(CARD_H)
   c:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -329,6 +345,9 @@ local function newCard(parent, x, y, kind, onClick)
   c.artLine:SetHeight(2)
   c.artLine:SetPoint("BOTTOMLEFT", c.art, "BOTTOMLEFT", 0, 0)
   c.artLine:SetPoint("BOTTOMRIGHT", c.art, "BOTTOMRIGHT", 0, 0)
+  c.glint = c:CreateTexture(nil, "OVERLAY")
+  c.glint:SetTexture(WHITE)
+  c.glint:Hide()
   c.icon = c:CreateTexture(nil, "OVERLAY")
   c.icon:SetWidth(40)
   c.icon:SetHeight(40)
@@ -413,7 +432,7 @@ local function setCard(c, unit, slot, targetable, noflash)
   if not unit then
     c.bg:SetVertexColor(0.07, 0.07, 0.10, 0.8)
     c.border:SetVertexColor(0.17, 0.18, 0.23, 1)
-    c.art:Hide(); c.artTC = nil; c.artLine:Hide(); c.icon:Hide(); c.name:SetText(""); c.atkBg:Hide(); c.atk:SetText("")
+    c.art:Hide(); c.artLine:Hide(); c.icon:Hide(); c.name:SetText(""); c.atkBg:Hide(); c.atk:SetText("")
     c.hpBg:Hide(); c.hp:SetText(""); c.foot:SetText(""); c.star:SetText("")
     for i = 1, MAX_CHIPS do c.chips[i].tex:Hide(); c.chips[i].text:SetText("") end
     c.slotNum:SetText(slot and tostring(slot) or "")
@@ -437,13 +456,11 @@ local function setCard(c, unit, slot, targetable, noflash)
   if tex then
     c.art:SetTexture(tex)
     c.art:SetTexCoord(l, r, t, bt)
-    c.artTC = { l, r, t, bt }
     c.art:SetVertexColor(1, 1, 1, 1)
     c.icon:Hide()
   else
     c.art:SetTexture(WHITE)
     c.art:SetTexCoord(0, 1, 0, 1)
-    c.artTC = nil
     c.art:SetVertexColor(ti.color[1] * 0.35, ti.color[2] * 0.35, ti.color[3] * 0.35, 1)
     c.icon:Show()
     c.icon:SetTexture(ti.icon)
