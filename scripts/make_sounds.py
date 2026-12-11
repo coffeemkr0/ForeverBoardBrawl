@@ -101,10 +101,10 @@ def fade_edges(x, ms=4):
 
 
 # ---------------------------------------------------------------------------
-def swing():
+def swing(v=1):
     # whoosh: noise whose brightness rises then falls
-    n = int(0.32 * SR)
-    r = random.Random(3)
+    n = int((0.30 + 0.03 * v) * SR)
+    r = random.Random(3 + v)
     out, y = [], 0.0
     for i in range(n):
         p = i / n
@@ -115,10 +115,10 @@ def swing():
     return out
 
 
-def hit():
+def hit(v=1):
     n = 0.22
-    body = apply(tone(150, n, sweep=48), env(int(n * SR), 0.002, n, 3))
-    click = apply(highpass(noise(0.05, 5), 1500), env(int(0.05 * SR), 0.001, 0.05, 3))
+    body = apply(tone(150 * (1 + 0.14 * (v - 2)), n, sweep=48), env(int(n * SR), 0.002, n, 3))
+    click = apply(highpass(noise(0.05, 5 + v), 1500 + 300 * v), env(int(0.05 * SR), 0.001, 0.05, 3))
     out = buf(n)
     mix(out, body, 0, 1.0)
     mix(out, click, 0, 0.5)
@@ -142,9 +142,9 @@ def shield():
     return out
 
 
-def death():
+def death(v=1):
     out = buf(0.55)
-    d = apply(tone(300, 0.5, "saw", sweep=55), env(int(.5 * SR), .005, .5, 1.6))
+    d = apply(tone(300 - 60 * (v - 1), 0.5, "saw", sweep=55), env(int(.5 * SR), .005, .5, 1.6))
     out_d = lowpass(d, 900)
     mix(out, out_d, 0, 0.9)
     mix(out, apply(lowpass(noise(0.35, 11), 700), env(int(.35 * SR), .005, .35, 2)), 0, 0.5)
@@ -204,12 +204,22 @@ def start():
     return out
 
 
-SOUNDS = {"swing": swing, "hit": hit, "crit": crit, "shield": shield, "death": death, "summon": summon,
-          "win": win, "lose": lose, "coin": coin, "click": click, "start": start}
+# name -> (generator, variants, target loudness). Variants are numbered _1.._n so the game can pick one at random
+# and a long fight does not repeat the exact same sample.
+SOUNDS = {"swing": (swing, 2, 0.12), "hit": (hit, 3, 0.16), "crit": (crit, 1, 0.18), "shield": (shield, 1, 0.11),
+          "death": (death, 2, 0.16), "summon": (summon, 1, 0.11), "win": (win, 1, 0.12), "lose": (lose, 1, 0.12),
+          "coin": (coin, 1, 0.11), "click": (click, 1, 0.08), "start": (start, 1, 0.15)}
+
+
+def level(x, rms_target):
+    """bring every effect to a similar perceived loudness, then soft-clip any peaks"""
+    rms = math.sqrt(sum(v * v for v in x) / len(x)) or 1
+    g = rms_target / rms
+    return [math.tanh(v * g * 1.2) / 1.2 * 1.05 for v in x]
 
 
 def write_ogg(name, samples):
-    samples = fade_edges(norm(samples))
+    samples = fade_edges(samples)
     with tempfile.TemporaryDirectory() as tmp:
         wav = os.path.join(tmp, name + ".wav")
         with wave.open(wav, "wb") as w:
@@ -223,9 +233,15 @@ def write_ogg(name, samples):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for name, fn in SOUNDS.items():
-        write_ogg(name, fn())
-        print("wrote Sounds/%s.ogg" % name)
+    for old in os.listdir(OUT):          # drop files from earlier versions of this script
+        if old.endswith(".ogg") and old != "coin.ogg":
+            os.remove(os.path.join(OUT, old))
+    for name, (fn, variants, target) in SOUNDS.items():
+        for v in range(1, variants + 1):
+            samples = fn(v) if variants > 1 else fn()
+            fname = "%s_%d" % (name, v) if variants > 1 else name
+            write_ogg(fname, level(samples, target))
+            print("wrote Sounds/%s.ogg" % fname)
 
 
 if __name__ == "__main__":

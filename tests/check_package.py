@@ -40,7 +40,8 @@ for n in names:
     if '["%s"]' % n not in art:
         errors.append("no portrait for " + n)
 for f in ("Textures/Units.tga", "Textures/AddonIcon.tga", "Textures/MinimapIcon.tga") + tuple("Sounds/%s.ogg" % s for s in (
-        "swing", "hit", "crit", "shield", "death", "summon", "win", "lose", "click", "start")):
+        "swing_1", "swing_2", "hit_1", "hit_2", "hit_3", "crit", "shield", "death_1", "death_2", "summon", "win",
+        "lose", "click", "start")):
     if not os.path.isfile(f):
         errors.append("missing " + f)
 

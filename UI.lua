@@ -661,6 +661,25 @@ function FBB.Refresh()
   actionFreeze:SetLabel(s.frozen and "Frozen" or "Freeze")
   actionFreeze:SetStyle(s.frozen and "info" or "default")
   actionFight:SetDisabled(s.over or #s.board == 0)
+  do
+    local label = "FIGHT!"
+    if not s.over and #s.board > 0 and FBB.EstimateWin then
+      -- re-estimate only when the board or round changed
+      local sig = { s.round }
+      for i = 1, #s.board do
+        local u = s.board[i]
+        sig[#sig + 1] = u.name .. u.atk .. "/" .. u.hp .. (u.shield and "s" or "") .. (u.taunt and "t" or "") ..
+          (u.windfury and "w" or "") .. (u.poison and "p" or "") .. (u.reborn and "r" or "") .. (u.golden and "g" or "")
+      end
+      sig = table.concat(sig, "|")
+      if sig ~= FBB.estSig then
+        FBB.estSig = sig
+        FBB.estVal = FBB.EstimateWin(40)
+      end
+      if FBB.estVal then label = "FIGHT!  ~" .. math.floor(FBB.estVal * 100 + 0.5) .. "%" end
+    end
+    actionFight:SetLabel(label)
+  end
 
   -- game over overlay
   if s.over then
@@ -919,6 +938,7 @@ local function build()
   tip(actionFreeze, "Freeze", "Keep this shop for next round instead of rerolling it. Free.")
   actionFight = UI.Button(frame, "FIGHT!", 150, 32, function() FBB.DoFight() end, "success", 15)
   actionFight:SetPoint("TOPLEFT", frame, "TOPLEFT", PAD + 440 - 150, -514)
+  tip(actionFight, "Fight", "The percentage is a rough win chance, estimated from 40 quick simulated fights against this round's warband. Boss rounds simulate the boss.")
 
   -- hero panel
   local hp = Panel(frame, SIDE_X, -96, SIDE_W, 144, C.panel)
@@ -1049,7 +1069,7 @@ end
 -- Battle replay: the fight is recorded as snapshots (see Combat.lua) and played back on an arena.
 ---------------------------------------------------------------------------
 local STEP = 1.1          -- seconds per recorded frame at speed 1
-local SPEEDS = { 1, 2, 4 }
+local SPEEDS = { 0.5, 1, 2, 4 }
 
 local function arenaCard(row, i)
   return row == "p" and arena.p[i] or arena.e[i]
@@ -1068,6 +1088,7 @@ local STOCK = {
   coin = { "LOOT_WINDOW_COIN_SOUND", 120 }, click = { "IG_CHARACTER_INFO_TAB", 841 },
   start = { "READY_CHECK", 8960 },
 }
+local VARIANTS = { hit = 3, swing = 2, death = 2 }   -- hit_1.ogg .. hit_3.ogg and so on
 local STOCK_ONLY = { coin = true }   -- the built-in gold sound is nicer than ours
 local lastSfx = 0
 local function sfx(kind)
@@ -1078,7 +1099,9 @@ local function sfx(kind)
   if kind ~= "win" and kind ~= "lose" and now - lastSfx < 0.05 then return end
   lastSfx = now
   if not STOCK_ONLY[kind] and PlaySoundFile then
-    local ok, willPlay = pcall(PlaySoundFile, SOUND_DIR .. kind .. ".ogg", "SFX")
+    local n = VARIANTS[kind]
+    local file = n and (kind .. "_" .. math.random(1, n)) or kind
+    local ok, willPlay = pcall(PlaySoundFile, SOUND_DIR .. file .. ".ogg", "SFX")
     if ok and willPlay ~= false then return end
   end
   if PlaySound then
@@ -1148,6 +1171,7 @@ local timers = {}
 local function later(delay, fn) timers[#timers + 1] = { t = delay, fn = fn } end
 
 local function floatText(card, text, color, big)
+  card.float:SetFont("Fonts\\FRIZQT__.TTF", big and 30 or 20, "OUTLINE")
   card.float:SetText(text)
   card.float:SetTextColor(color[1], color[2], color[3])
   card.float:SetAlpha(1)
@@ -1191,7 +1215,7 @@ local function showFrame(fr, prev)
       for i = 1, #old do
         if not now[old[i].uid] then
           spawnGhost(old[i], arenaCard(row, i))
-          later(0.3, function() sfx("death") end)
+          later(0.3, function() sfx("death"); arena.impact(4, 0.08) end)
         end
       end
     end
@@ -1204,6 +1228,13 @@ local function showFrame(fr, prev)
       if uid == fr.atkUid then atkCard = arenaCard(row, i) end
       if uid == fr.defUid then defCard = arenaCard(row, i) end
     end
+  end
+  -- a marching dotted line from the attacker to its target, so who-hits-whom is obvious
+  if atkCard and defCard and atkCard ~= defCard then
+    arena.beam = { a = atkCard, d = defCard }
+  else
+    arena.beam = nil
+    for _, d in ipairs(arena.dots) do d:Hide() end
   end
   if prev and fr.phase ~= "result" and atkCard and defCard and atkCard ~= defCard then
     clearFx(atkCard)
@@ -1256,6 +1287,7 @@ local function showFrame(fr, prev)
               floatText(c, "-" .. dmg, C.danger, dmg >= 6)
               startFlash(c)
               sfx(dmg >= 6 and "crit" or "hit")
+              if dmg >= 6 then arena.impact(7, 0.12) end
             end)
           elseif old.shield and not u.shield then addFx(c, "shake", 0.3, nil, nil, 0.26); later(0.26, function() floatText(c, "shield", C.gold); sfx("shield") end)
           elseif u.hp > old.hp then floatText(c, "+" .. (u.hp - old.hp), C.good)
@@ -1322,10 +1354,40 @@ local function finishPlayback()
     arena.result:SetText("DRAW")
     arena.result:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
   end
+  local rc = r.recap
+  if rc then
+    if rc.mvp then
+      arena.recap1:SetText("MVP: " .. rc.mvp .. "  -  " .. rc.mvpDmg .. " damage, " .. rc.mvpKills .. (rc.mvpKills == 1 and " kill" or " kills"))
+    end
+    arena.recap2:SetText("Your side dealt " .. rc.dealt .. ", took " .. rc.taken .. ", lost " .. rc.lost .. (rc.lost == 1 and " unit" or " units"))
+  end
   arena.result:Show()
   arena.cont:Show()
   arena.skip:Hide()
   arena.speed:Hide()
+  arena.pause:Hide()
+  arena.step:Hide()
+  arena.beam = nil
+  for _, d in ipairs(arena.dots) do d:Hide() end
+end
+
+-- One recorded frame forward.
+function arena.advance(pb)
+  pb.i = pb.i + 1
+  if pb.i > #pb.frames then
+    finishPlayback()
+  else
+    showFrame(pb.frames[pb.i], pb.frames[pb.i - 1])
+    arena.bar:SetWidth(math.max(1, arena.barW * pb.i / #pb.frames))
+  end
+end
+
+-- A hit lands hard: shake the whole arena and hold the action for a beat.
+function arena.impact(amp, freeze)
+  arena.shakeAmp = amp
+  arena.shakeDur = 0.25
+  arena.shakeT = 0.25
+  if playback and not playback.done then playback.freeze = math.max(playback.freeze or 0, freeze or 0) end
 end
 
 startBattle = function(result, lines)
@@ -1335,6 +1397,9 @@ startBattle = function(result, lines)
   arena.cont:Hide()
   arena.skip:Show()
   arena.speed:Show()
+  arena.pause:Show(); arena.pause:SetLabel("Pause")
+  arena.step:Show(); arena.step:SetDisabled(true)
+  arena.recap1:SetText(""); arena.recap2:SetText("")
   arena.speed:SetLabel("Speed x" .. playback.speed)
   arena.sub:SetText("ROUND " .. (result.round or ""))
   arena.enemyLabel:SetText(result.boss and ("BOSS  -  " .. result.boss) or "ENEMY WARBAND")
@@ -1395,6 +1460,13 @@ buildArena = function()
     arena.e[i].baseLevel = arena.e[i]:GetFrameLevel()
     arena.p[i].baseLevel = arena.p[i]:GetFrameLevel()
   end
+  arena.dots = {}
+  for k = 1, 14 do
+    local d = root:CreateTexture(nil, "OVERLAY")
+    d:SetTexture(WHITE)
+    d:Hide()
+    arena.dots[k] = d
+  end
   arena.ghost = {}
   for g = 1, 6 do
     local gc = newCard(root, 0, 0, "board", function() end)
@@ -1415,6 +1487,10 @@ buildArena = function()
   arena.note:SetPoint("TOP", root, "TOP", 0, -176)
   arena.note2 = Text(root, "", 12, C.gold, 700, "CENTER")
   arena.note2:SetPoint("TOP", root, "TOP", 0, -198)
+  arena.recap1 = Text(root, "", 12, C.gold, 700, "CENTER")
+  arena.recap1:SetPoint("TOP", root, "TOP", 0, -226)
+  arena.recap2 = Text(root, "", 11, C.muted, 700, "CENTER")
+  arena.recap2:SetPoint("TOP", root, "TOP", 0, -243)
   arena.hist = {}
   arena.histText = {}
   for i = 1, 3 do
@@ -1435,6 +1511,21 @@ buildArena = function()
     end
   end, "default", 12)
   arena.skip:SetPoint("TOPLEFT", root, "TOPLEFT", 280, -270)
+  arena.pause = UI.Button(root, "Pause", 80, 28, function()
+    local pb = playback
+    if not pb or pb.done then return end
+    pb.paused = not pb.paused
+    arena.pause:SetLabel(pb.paused and "Resume" or "Pause")
+    arena.step:SetDisabled(not pb.paused)
+  end, "default", 12)
+  arena.pause:SetPoint("TOPLEFT", root, "TOPLEFT", 190, -270)
+  arena.step = UI.Button(root, "Step >", 60, 28, function()
+    local pb = playback
+    if not pb or pb.done or not pb.paused then return end
+    arena.advance(pb)
+    pb.run = 1.0            -- let this step's effects play while everything else stays paused
+  end, "default", 12)
+  arena.step:SetDisabled(true)
   arena.speed = UI.Button(root, "Speed x2", 110, 28, function()
     if not playback then return end
     local idx = 1
@@ -1447,6 +1538,7 @@ buildArena = function()
     arena.speed:SetLabel("Speed x" .. playback.speed)
   end, "default", 12)
   arena.speed:SetPoint("LEFT", arena.skip, "RIGHT", 10, 0)
+  arena.step:SetPoint("LEFT", arena.speed, "RIGHT", 10, 0)
   arena.cont = UI.Button(root, "Continue", 160, 34, function() endBattle() end, "success", 14)
   arena.cont:SetPoint("TOP", root, "TOP", 0, -262)
   arena.cont:Hide()
@@ -1466,8 +1558,48 @@ buildArena = function()
   arena.bar:SetPoint("TOPLEFT", track, "TOPLEFT", 0, 0)
 
   root:SetScript("OnUpdate", function(_, elapsed)
-    local sp = (playback and not playback.done) and playback.speed or 1
+    local pb0 = playback
+    local live = pb0 and not pb0.done
+    local sp = live and pb0.speed or 1
     local dt = elapsed * sp
+    if live then
+      if (pb0.freeze or 0) > 0 then
+        pb0.freeze = pb0.freeze - elapsed
+        dt = 0
+      elseif pb0.paused then
+        if (pb0.run or 0) > 0 then pb0.run = pb0.run - elapsed else dt = 0 end
+      end
+    end
+    -- arena shake and the attack line run on real time
+    if (arena.shakeT or 0) > 0 then
+      arena.shakeT = arena.shakeT - elapsed
+      local k = math.max(0, arena.shakeT / arena.shakeDur)
+      local sx = math.sin(arena.shakeT * 90) * arena.shakeAmp * k
+      local sy = math.cos(arena.shakeT * 70) * arena.shakeAmp * 0.6 * k
+      if arena.shakeT <= 0 then sx, sy = 0, 0 end
+      root:ClearAllPoints()
+      root:SetPoint("TOPLEFT", frame, "TOPLEFT", 1 + sx, -39 + sy)
+      root:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1 + sx, 1 + sy)
+    end
+    if arena.beam then
+      local a, d = arena.beam.a, arena.beam.d
+      local ax, ay = a.bx + CARD_W / 2, a.by - CARD_H / 2
+      local ex, ey = d.bx + CARD_W / 2, d.by - CARD_H / 2
+      arena.beamClock = (arena.beamClock or 0) + elapsed * 0.9
+      local N = #arena.dots
+      for k = 1, N do
+        local t = ((k - 1) / N + arena.beamClock) % 1
+        local dot = arena.dots[k]
+        dot:ClearAllPoints()
+        dot:SetPoint("CENTER", root, "TOPLEFT", ax + (ex - ax) * t, ay + (ey - ay) * t)
+        local size = 4 + 8 * t
+        dot:SetWidth(size)
+        dot:SetHeight(size)
+        dot:SetVertexColor(C.gold[1] + (C.danger[1] - C.gold[1]) * t, C.gold[2] + (C.danger[2] - C.gold[2]) * t,
+          C.gold[3] + (C.danger[3] - C.gold[3]) * t, 0.35 + 0.6 * t)
+        dot:Show()
+      end
+    end
     -- floating numbers rise and fade out; card motion effects advance
     for _, row in ipairs({ "e", "p" }) do
       for i = 1, FBB.MAX_BOARD do
@@ -1514,17 +1646,11 @@ buildArena = function()
       arena.result:SetAlpha(math.min(1, arena.resultT / 0.4))
     end
     local pb = playback
-    if not pb or pb.done then return end
+    if not pb or pb.done or pb.paused or (pb.freeze or 0) > 0 then return end
     pb.t = pb.t + elapsed * pb.speed
     while pb.t >= STEP and not pb.done do
       pb.t = pb.t - STEP
-      pb.i = pb.i + 1
-      if pb.i > #pb.frames then
-        finishPlayback()
-      else
-        showFrame(pb.frames[pb.i], pb.frames[pb.i - 1])
-        arena.bar:SetWidth(math.max(1, arena.barW * pb.i / #pb.frames))
-      end
+      arena.advance(pb)
     end
   end)
   root:SetScript("OnHide", function() if playback then endBattle() end end)

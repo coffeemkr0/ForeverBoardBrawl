@@ -30,11 +30,32 @@ FBB.Toggle()
 nodes, L, org = check("shop")
 assert not m.overlap_problems(nodes, L, org), m.overlap_problems(nodes, L, org)[:5]
 
+# the Fight button shows an estimated win chance
+label = lua.eval('(function() for _, n in ipairs(DUMP_NODES()) do if n._kind=="button" and n.label and n.label._text and n.label._text:find("^FIGHT!") then return n.label._text end end end)()')
+assert label and "%" in label, "no win chance on the fight button: %r" % label
+
 lua.execute("FBB.DoFight()")
 check("arena")
+def button(text):
+    return 'for _, n in ipairs(DUMP_NODES()) do if n._kind=="button" and n.label and n.label._text=="%s" and n._shown then n._scripts.OnClick(n,"LeftButton") end end' % text
+def frame_index():
+    return lua.eval('(function() local bar for _, n in ipairs(DUMP_NODES()) do if n._kind=="texture" and n._h==4 and n._color and n._color[1]==0.28 then bar=n end end return bar and bar._w or -1 end)()')
+for _ in range(40):
+    tick(0.05)
+lua.execute(button("Pause"))
+a = frame_index()
+for _ in range(200):
+    tick(0.05)
+assert frame_index() == a, "playback advanced while paused"
+lua.execute(button("Step >"))
+assert frame_index() != a, "Step did not advance a frame"
+lua.execute(button("Resume"))
+
 for _ in range(3000):
     tick(0.05)
 assert lua.eval("#SOUND_LOG") > 0, "no sounds were requested"
+recap = lua.eval('(function() local t = {} for _, n in ipairs(DUMP_NODES()) do if n._kind=="fontstring" and n._text and n._shown ~= false and (n._text:find("^MVP") or n._text:find("^Your side dealt")) then t[#t+1] = n._text end end return table.concat(t, " | ") end)()')
+assert "Your side dealt" in recap, "no recap shown: %r" % recap
 tick(1.0)
 nodes, L, org = check("arena_end")
 lua.execute('''for _, n in ipairs(DUMP_NODES()) do if n._kind=="button" and n.label and n.label._text=="Continue" and n._shown then n._scripts.OnClick(n,"LeftButton") end end''')

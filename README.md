@@ -39,7 +39,7 @@ Download the latest **ForeverBoardBrawl-x.y.z.zip** from the [latest release](ht
 
 In the window: click a shop card to buy it. On your board, right-click sells, Shift-click moves a unit left and Ctrl-click moves it right. Leftmost units attack first. For hero powers that need a target, press the power button and then click one of your units (they glow gold).
 
-Pressing **Fight!** plays the battle back on an arena: the two fighters are highlighted and tagged ATTACKER and TARGET while everything else dims, attackers lunge at their target, a caption says exactly what happened (damage dealt, deaths, shields, deathrattles) with a short history below, hit units shake and flash, numbers float up, fallen units fade away, summons pop in, sound effects play, and you can Skip or change the speed. `/fbb anim off` turns the replay off.
+The **Fight!** button shows a rough win chance from quick simulated fights. In the replay a dotted line joins attacker and target, big hits shake the arena, and you can Pause, Step through moves, Skip, or change speed (x0.5 to x4); a recap shows your MVP and totals. Pressing **Fight!** plays the battle back on an arena: the two fighters are highlighted and tagged ATTACKER and TARGET while everything else dims, attackers lunge at their target, a caption says exactly what happened (damage dealt, deaths, shields, deathrattles) with a short history below, hit units shake and flash, numbers float up, fallen units fade away, summons pop in, sound effects play, and you can Skip or change the speed. `/fbb anim off` turns the replay off.
 
 ## Rules
 
@@ -80,6 +80,7 @@ Games played, round wins and your best round are saved between sessions in the `
 - `UI.lua`: game window
 - `Sounds/*.ogg`: synthesised battle sound effects
 - `scripts/make_sounds.py`: sound generator (needs ffmpeg)
+- `BACKLOG.md`: ideas not built yet
 - `Minimap.lua`: minimap button
 - `Textures/AddonIcon.tga`, `Textures/MinimapIcon.tga`: icons (`scripts/make_icon.py`)
 - `Textures/Units.tga`: generated portrait atlas (1024x1024, 128px cells)

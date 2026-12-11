@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0
+Combat feel.
+- **A dotted line between the fighters.** During every attack a line of marching dots runs from the attacker to its target, so who hits whom is clear at a glance.
+- **Impact.** Big hits (6 or more damage) show a larger number and shake the arena; kills shake it a little and hold the action for a beat.
+- **Replay controls.** Pause and Resume, a Step button that advances one move at a time while paused, and a slower x0.5 speed.
+- **Battle recap.** After a fight the arena shows your MVP (most damage, with kills) and your side's totals: damage dealt, damage taken and units lost.
+- **Win chance.** The FIGHT button shows a rough win chance, estimated from 40 quick simulated fights against this round's warband (boss rounds simulate the boss). It updates when your board changes.
+- **Sound.** Hits, swings and deaths now have several variants so a long fight does not repeat one sample, and every effect is levelled to a similar loudness.
+
 ## 1.2.2
 - **No animated effects on portraits.** Removed the idle glint added in 1.2.1 (and the bobbing before it): portraits stay still. Animation is kept for the battle replay only. Hero character details from 1.2.0 stay.
 

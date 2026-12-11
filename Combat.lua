@@ -8,6 +8,17 @@ local MAX_FRAMES = 700
 -- Replay recording. Every unit in a fight gets a uid so the UI can follow it across snapshots.
 local uidSeq = 0
 local frames = nil
+-- Per-fight statistics for the recap: stats[uid] = { name, side, dealt, taken, kills }
+local stats, sideOf, deaths = {}, {}, { p = 0, e = 0 }
+local function addStat(unit, key, n)
+  if not unit or not unit.uid then return end
+  local st = stats[unit.uid]
+  if not st then
+    st = { name = unit.name, side = sideOf[unit.uid], dealt = 0, taken = 0, kills = 0 }
+    stats[unit.uid] = st
+  end
+  st[key] = st[key] + n
+end
 local function nextUid()
   uidSeq = uidSeq + 1
   return uidSeq
@@ -68,16 +79,24 @@ end
 
 -- Divine Shield eats the first hit that would deal damage.
 -- Poison kills whatever it actually damages (a popped shield blocks it).
-local function takeDamage(unit, dmg, log, poisonous)
+local function takeDamage(unit, dmg, log, poisonous, src)
   if dmg > 0 and unit.shield then
     unit.shield = false
     table.insert(log, "  " .. unit.name .. "'s Divine Shield pops.")
     return
   end
+  local before = unit.hp
   unit.hp = unit.hp - dmg
   if poisonous and dmg > 0 and unit.hp > 0 then
     unit.hp = 0
     table.insert(log, "  " .. unit.name .. " is poisoned.")
+  end
+  if dmg > 0 then
+    local done = math.min(dmg, math.max(before, 0))
+    if poisonous and unit.hp <= 0 then done = math.max(done, before) end
+    addStat(src, "dealt", done)
+    addStat(unit, "taken", done)
+    if unit.hp <= 0 then addStat(src, "kills", 1) end
   end
 end
 
@@ -87,6 +106,7 @@ local function triggerDeathrattle(sd, idx, unit, log)
   if dr.kind == "summon" then
     if #sd.units < FBB.MAX_BOARD then
       local token = { name = dr.name, atk = dr.atk, hp = dr.hp, maxhp = dr.hp, tier = 1, trait = "Token", uid = nextUid() }
+      sideOf[token.uid] = sd.side
       if idx > #sd.units + 1 then idx = #sd.units + 1 end
       insertAt(sd, idx, token)
       table.insert(log, "  Deathrattle: " .. dr.name .. " (" .. dr.atk .. "/" .. dr.hp .. ") appears.")
@@ -104,6 +124,7 @@ end
 -- Everything that happens when a unit dies: remove it, then deathrattle, then reborn.
 local function handleDeath(sd, idx, unit, log)
   table.insert(log, "  " .. unit.name .. " dies.")
+  deaths[sd.side] = deaths[sd.side] + 1
   removeAt(sd, idx)
   triggerDeathrattle(sd, idx, unit, log)
   if unit.reborn and #sd.units < FBB.MAX_BOARD then
@@ -113,6 +134,7 @@ local function handleDeath(sd, idx, unit, log)
     back.hp = 1
     back.maxhp = 1
     back.uid = nextUid()
+    sideOf[back.uid] = sd.side
     if idx > #sd.units + 1 then idx = #sd.units + 1 end
     insertAt(sd, idx, back)
     table.insert(log, "  " .. unit.name .. " is reborn with 1 health.")
@@ -133,7 +155,7 @@ local function startOfCombat(p, e, log)
         local target = theirs.units[ti]
         table.insert(log, u.name .. " opens fire: " .. u.soc.dmg .. " damage to " .. target.name)
         local mark = #log
-        takeDamage(target, u.soc.dmg, log, false)
+        takeDamage(target, u.soc.dmg, log, false, u)
         if target.hp <= 0 then handleDeath(theirs, ti, target, log) end
         record(p, e, u.uid, target.uid, u.name .. " opens fire on " .. target.name .. " for " .. u.soc.dmg,
                events(log, mark), "soc")
@@ -147,16 +169,17 @@ end
 -- Windfury units swing twice; poisonous units kill whatever they damage.
 -- Start-of-combat effects fire first; reborn units return once with 1 health.
 -- Returns result table: { winner = "player"|"enemy"|"draw", survivors = n, log = { ... } }
-function FBB.Fight(playerBoard, enemyBoard)
-  local p = { units = FBB.WithSynergies(playerBoard), ptr = 1 }
-  local e = { units = enemyBoard, ptr = 1 }
+function FBB.Fight(playerBoard, enemyBoard, quiet)
+  local p = { units = FBB.WithSynergies(playerBoard), ptr = 1, side = "p" }
+  local e = { units = enemyBoard, ptr = 1, side = "e" }
   local log = {}
 
   -- replay: tag every unit, then snapshot the board after each step
   uidSeq = 0
-  frames = {}
-  for i = 1, #p.units do p.units[i].uid = nextUid() end
-  for i = 1, #e.units do e.units[i].uid = nextUid() end
+  frames = (not quiet) and {} or nil
+  stats, sideOf, deaths = {}, {}, { p = 0, e = 0 }
+  for i = 1, #p.units do p.units[i].uid = nextUid(); sideOf[p.units[i].uid] = "p" end
+  for i = 1, #e.units do e.units[i].uid = nextUid(); sideOf[e.units[i].uid] = "e" end
   record(p, e, nil, nil, "Battle begins")
 
   startOfCombat(p, e, log)
@@ -190,8 +213,8 @@ function FBB.Fight(playerBoard, enemyBoard)
       local vs = (pTurn and "enemy " or "your ") .. defender.name .. " (" .. dDmg .. "/" .. defender.hp .. ")"
       record(p, e, attacker.uid, defender.uid, who .. " attacks " .. vs, nil, "attack")
       local mark = #log
-      takeDamage(defender, aDmg, log, attacker.poison)
-      takeDamage(attacker, dDmg, log, defender.poison)
+      takeDamage(defender, aDmg, log, attacker.poison, attacker)
+      takeDamage(attacker, dDmg, log, defender.poison, defender)
 
       local atkDied = attacker.hp <= 0
       -- A surviving attacker passes the turn to the next unit in line.
@@ -209,6 +232,19 @@ function FBB.Fight(playerBoard, enemyBoard)
 
   local result = { log = log, frames = frames }
   frames = nil
+  -- recap of how your side did
+  local recap = { dealt = 0, taken = 0, kills = 0, lost = deaths.p }
+  local best
+  for _, st in pairs(stats) do
+    if st.side == "p" then
+      recap.dealt = recap.dealt + st.dealt
+      recap.taken = recap.taken + st.taken
+      recap.kills = recap.kills + st.kills
+      if st.dealt > 0 and (not best or st.dealt > best.dealt or (st.dealt == best.dealt and st.kills > best.kills)) then best = st end
+    end
+  end
+  if best then recap.mvp, recap.mvpDmg, recap.mvpKills = best.name, best.dealt, best.kills end
+  result.recap = recap
   local pn, en = #p.units, #e.units
   if pn > 0 and en == 0 then
     result.winner = "player"
@@ -256,4 +292,17 @@ function FBB.PlayRound()
     end
   end
   return result
+end
+
+-- Rough win chance for the current board against this round's warband, from a handful of quiet fights.
+function FBB.EstimateWin(n)
+  local s = FBB.state
+  if not s or #s.board == 0 then return nil end
+  n = n or 40
+  local wins = 0
+  for _ = 1, n do
+    local r = FBB.Fight(s.board, FBB.MakeEnemy(s.round), true)
+    if r.winner == "player" then wins = wins + 1 elseif r.winner == "draw" then wins = wins + 0.5 end
+  end
+  return wins / n
 end
