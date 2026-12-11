@@ -6,7 +6,7 @@ Done items move to `CHANGELOG.md`.
 ## Gameplay depth
 - **Foil shimmer for rares (S).** Rares currently get a pink border only. A foil sheen is the one place portrait animation is still welcome.
 - **More rare and spell content (M).** More rares per tier, spells with other effects, and a shop-slot cost tweak.
-- **Balance pass on the new content (M).** The bot simulations have not tuned rares, magnetic units or boss rules yet.
+- **Smarter balance bot (M).** `scripts/balance.py` uses a greedy bot that ignores positioning, trait synergies and sensible Constructs for magnetic fusing, so magnetic units and traits look weaker in its numbers than they are in human hands.
 
 ## Art and UI
 - **More unit variety (M).** Reduce the remaining family resemblance in kobolds, gnolls, constructs and undead, as was done for Defias, goblins and murlocs.
@@ -32,8 +32,7 @@ Done items move to `CHANGELOG.md`.
 ## Tech and release
 - **Localization hooks (M).** Move strings into a table for later translation.
 - **Auto-generated release screenshots (S).** Have CI render the previews so the README does not go stale.
-- **Balance simulations (S).** Win rate by hero across bot games, to flag broken combinations.
-- **Balance dashboard (M).** Output stats on units and heroes from large simulated runs to guide tuning.
+- **Balance dashboard (M).** Chart the output of `scripts/balance.py` over time.
 
 ## Needs a check in the game
 - **The new overlays** (hero picker, discover) and spell targeting at real sizes in the game client.

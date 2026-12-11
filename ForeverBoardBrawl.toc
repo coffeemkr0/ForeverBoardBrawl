@@ -4,7 +4,7 @@
 ## Author: coffeemkr0
 ## IconTexture: Interface\AddOns\ForeverBoardBrawl\Textures\AddonIcon
 ## SavedVariables: FBB_Save
-## Version: 1.4.0
+## Version: 1.4.1
 
 Core.lua
 Art.lua

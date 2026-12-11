@@ -68,7 +68,7 @@ The **Fight!** button shows a rough win chance from quick simulated fights. In t
   - **Magnetic (M):** when you buy it with a Construct on your board, it fuses onto the first one and adds its stats and keywords instead of taking a slot.
   - **Discover:** a battlecry that offers three units to choose from (Relic Seeker).
 - Fatigue: from turn 40 of a fight every unit takes 1, 2, 3... damage each turn, so stalemates end.
-- Every 5th round is a boss fight (Hogger, Edwin's Lieutenant, ... Ragnaros). Boss boards are +2/+2 with a taunt up front, and each boss bends a rule (Hogger gives his whole board taunt, Hakkar's Chosen divine shields, and so on; the rule shows in the arena). Beat one for +2 gold next round.
+- Every 5th round is a boss fight (Hogger, Edwin's Lieutenant, ... Ragnaros). Boss boards have a taunt up front (and more stats from round 15), and each boss bends a rule (Hogger gives his whole board taunt, Hakkar's Chosen shields his two leftmost units, and so on; the rule shows in the arena). Beat one for +2 gold next round.
 - Hero powers, once per round:
   - Warlord Gor'zul, Rally (2g): +1/+1 to a board unit
   - Tinker Sprocketwick, Overclock (1g): +2 attack to a board unit

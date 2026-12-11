@@ -83,8 +83,8 @@ for round = 5, 30, 5 do
   local rule = FBB.BossRule(round); assert(rule and #rule > 5, "rule text for round " .. round)
   local b = FBB.BossForRound(round)
   if b == "Hogger" then for _, u in ipairs(enemy) do eq(u.taunt, true, "hogger taunt") end
-  elseif b == "Hakkar's Chosen" then for _, u in ipairs(enemy) do eq(u.shield, true, "hakkar shield") end
-  elseif b == "The Lich King's Herald" then for _, u in ipairs(enemy) do eq(u.reborn, true, "herald reborn") end
+  elseif b == "Hakkar's Chosen" then for i = 1, 2 do eq(enemy[i].shield, true, "hakkar shield") end
+  elseif b == "The Lich King's Herald" then for i = 1, 2 do eq(enemy[i].reborn, true, "herald reborn") end
   elseif b == "Kel'Thuzad" then for _, u in ipairs(enemy) do eq(u.soc.dmg, 1, "kt soc") end
   elseif b == "Ragnaros" then eq(enemy[1].soc.dmg, 3, "rag soc") end
 end

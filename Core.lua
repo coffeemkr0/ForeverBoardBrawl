@@ -31,7 +31,7 @@ FBB.UNITS = {
     dr = { kind = "summon", name = "Fel Remnant", atk = 2, hp = 2 } },
   { name = "Cave Spider",       atk = 1, hp = 2, tier = 1, trait = "Beast", poison = true },
   { name = "Harpy Screecher",   atk = 2, hp = 3, tier = 2, trait = "Beast", windfury = true },
-  { name = "Black Widow",       atk = 3, hp = 3, tier = 3, trait = "Beast", poison = true },
+  { name = "Black Widow",       atk = 3, hp = 4, tier = 3, trait = "Beast", poison = true },
   { name = "Goblin Merchant",   atk = 1, hp = 2, tier = 1, trait = "Goblin",
     bc = { kind = "gold", amount = 1 } },
   { name = "Goblin Alchemist",  atk = 2, hp = 3, tier = 2, trait = "Goblin",
@@ -44,7 +44,7 @@ FBB.UNITS = {
   { name = "Kobold Tunneler",   atk = 2, hp = 2, tier = 2, trait = "Kobold",
     dr = { kind = "buff", atk = 1, hp = 1 } },
   { name = "Venomhide Raptor",  atk = 3, hp = 2, tier = 2, trait = "Beast", poison = true },
-  { name = "Murloc Tidecaller", atk = 3, hp = 4, tier = 3, trait = "Murloc", windfury = true },
+  { name = "Murloc Tidecaller", atk = 4, hp = 4, tier = 3, trait = "Murloc", windfury = true },
   { name = "Goblin Shredder",   atk = 4, hp = 4, tier = 3, trait = "Goblin", shield = true },
   -- Undead and start-of-combat units
   { name = "Risen Footman",     atk = 2, hp = 1, tier = 1, trait = "Undead", reborn = true },
@@ -79,7 +79,7 @@ FBB.UNITS = {
   -- Elementals
   { name = "Ember Sprite",      atk = 2, hp = 1, tier = 1, trait = "Elemental", soc = { dmg = 1 } },
   { name = "Stone Servant",     atk = 3, hp = 4, tier = 2, trait = "Elemental", taunt = true },
-  { name = "Storm Whirler",     atk = 3, hp = 3, tier = 3, trait = "Elemental", windfury = true },
+  { name = "Storm Whirler",     atk = 3, hp = 4, tier = 3, trait = "Elemental", windfury = true },
   { name = "Magma Behemoth",    atk = 6, hp = 6, tier = 4, trait = "Elemental", cleave = true },
   -- Aura units buff their neighbours when combat starts; cleave units also hit the targets beside the one they attack
   { name = "Howling Gnoll",     atk = 2, hp = 3, tier = 2, trait = "Gnoll", aura = { atk = 1, hp = 0 } },
@@ -87,12 +87,12 @@ FBB.UNITS = {
   { name = "Gnoll Rampager",    atk = 6, hp = 5, tier = 4, trait = "Gnoll", cleave = true },
   -- Magnetic: bought while you have a Construct, they fuse onto it instead of taking a slot
   { name = "Clockwork Rivet",   atk = 2, hp = 2, tier = 2, trait = "Construct", magnetic = { atk = 2, hp = 2 } },
-  { name = "Plating Drone",     atk = 1, hp = 4, tier = 3, trait = "Construct", taunt = true,
+  { name = "Plating Drone",     atk = 2, hp = 4, tier = 3, trait = "Construct", taunt = true,
     magnetic = { atk = 1, hp = 4, taunt = true } },
   { name = "Overcharged Coil",  atk = 3, hp = 3, tier = 4, trait = "Construct", magnetic = { atk = 3, hp = 3, windfury = true } },
   -- Rares: show up now and then in the shop, cost 4, and are drawn as foil cards
   { name = "Gilded Magnate",    atk = 2, hp = 3, tier = 2, trait = "Goblin", rare = true, bc = { kind = "gold", amount = 2 } },
-  { name = "Relic Seeker",      atk = 3, hp = 4, tier = 3, trait = "Kobold", rare = true, bc = { kind = "discover" } },
+  { name = "Relic Seeker",      atk = 4, hp = 5, tier = 3, trait = "Kobold", rare = true, bc = { kind = "discover" } },
   { name = "Pack Matriarch",    atk = 4, hp = 4, tier = 3, trait = "Gnoll", rare = true, taunt = true, aura = { atk = 1, hp = 1 } },
   { name = "Rift Walker",       atk = 6, hp = 4, tier = 4, trait = "Elemental", rare = true, windfury = true, cleave = true },
   { name = "Grave Colossus",    atk = 6, hp = 7, tier = 4, trait = "Undead", rare = true, reborn = true },
@@ -593,10 +593,10 @@ FBB.BOSS_RULES = {
     apply = function(e) for i = 1, #e do e[i].taunt = true end end },
   ["Edwin's Lieutenant"] = { text = "His two leftmost units have Windfury.",
     apply = function(e) for i = 1, math.min(2, #e) do e[i].windfury = true end end },
-  ["Hakkar's Chosen"] = { text = "Every unit has Divine Shield.",
-    apply = function(e) for i = 1, #e do e[i].shield = true end end },
-  ["The Lich King's Herald"] = { text = "Every unit has Reborn.",
-    apply = function(e) for i = 1, #e do e[i].reborn = true end end },
+  ["Hakkar's Chosen"] = { text = "His two leftmost units have Divine Shield.",
+    apply = function(e) for i = 1, math.min(2, #e) do e[i].shield = true end end },
+  ["The Lich King's Herald"] = { text = "His two leftmost units have Reborn.",
+    apply = function(e) for i = 1, math.min(2, #e) do e[i].reborn = true end end },
   ["Kel'Thuzad"] = { text = "Every unit opens fire for 1 damage at the start of combat.",
     apply = function(e) for i = 1, #e do e[i].soc = { dmg = 1 } end end },
   ["Ragnaros"] = { text = "His three leftmost units open fire for 3 damage each.",
@@ -622,19 +622,21 @@ function FBB.MakeEnemy(round)
     if FBB.UNITS[i].tier <= maxTier and not FBB.UNITS[i].rare then table.insert(pool, FBB.UNITS[i]) end
   end
   local count = math.min(FBB.MAX_BOARD, 2 + math.floor(round / 2))
+  if round <= 4 then count = count - 1 end  -- gentler opening: you only own one or two units yet
   local enemy = {}
   for i = 1, count do
     local u = copyUnit(pool[math.random(1, #pool)])
-    local bonus = math.floor(round / 4)
+    local bonus = math.floor(round / 4) + math.floor(math.max(0, round - 12) / 3)
     u.atk = u.atk + bonus
     u.hp = u.hp + bonus
     u.maxhp = u.hp
     table.insert(enemy, u)
   end
   if FBB.BossForRound(round) then
+    local bossBonus = math.floor((round - 5) / 10)  -- on top of the normal round bonus: +0 until round 15
     for i = 1, #enemy do
-      enemy[i].atk = enemy[i].atk + 2
-      enemy[i].hp = enemy[i].hp + 2
+      enemy[i].atk = enemy[i].atk + bossBonus
+      enemy[i].hp = enemy[i].hp + bossBonus
       enemy[i].maxhp = enemy[i].hp
     end
     enemy[1].taunt = true

@@ -67,7 +67,7 @@ for seed=1,40 do
   for r=1,80 do
     local st = FBB.state
     if st.over then break end
-    while st.gold >= 3 and #st.shop > 0 do if not FBB.Buy(1) then break end end
+    while st.gold >= 3 and #st.shop > 0 do if not FBB.Buy(1) then break end; if st.discover then FBB.PickDiscover(1) end end
     if #st.board == 0 then break end
     local res, err = FBB.PlayRound(); assert(res, err)
   end

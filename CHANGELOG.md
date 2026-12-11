@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.1
+Balance pass, from 1,200 simulated games per run (`scripts/balance.py`).
+- **Gentler opening.** Rounds 1 to 4 have one fewer enemy, so the first fights are no longer near-certain losses.
+- **Bosses.** The flat +2/+2 on boss boards was too much: bots beat Hogger 4% of the time. Bosses now get +0 until round 15, rising after. Hakkar's Chosen and the Lich King's Herald give their rule to two units instead of the whole board. Early bosses are now close to a coin flip and later ones are a real test.
+- **Late game.** Regular enemies keep scaling after round 12 (+1/+1 more every three rounds), because boards that survived to round 16 were winning about 90% of fights.
+- **Units.** Black Widow 3/4, Murloc Tidecaller 4/4, Storm Whirler 3/4, Plating Drone 2/4, Relic Seeker 4/5.
+- Hero results are within a narrow band (average round 16 to 19).
+
 ## 1.4.0
 Gameplay depth.
 - **Hero choice.** Every new game offers three random heroes to pick from. `<` `>` still switch heroes.
