@@ -3,7 +3,7 @@
 ## Notes: An auto battler minigame. Recruit a crew, arrange your board, and watch it brawl. Type /fbb to play.
 ## Author: coffeemkr0
 ## SavedVariables: FBB_Save
-## Version: 0.9.0
+## Version: 0.9.1
 
 Core.lua
 Art.lua

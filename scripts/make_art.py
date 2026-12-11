@@ -1048,12 +1048,53 @@ HEROES = {
 UNITS.update(HEROES)
 
 
+TIERS = {}   # name -> shop tier, filled from Core.lua in main()
+AURA = {3: (120, 170, 255), 4: (200, 120, 255), 5: (255, 200, 70)}
+
+
+def sparkles(c, n, col, seed):
+    rnd = random.Random(seed)
+    for _ in range(n):
+        x, y = rnd.randint(40, S - 40), rnd.randint(40, S - 40)
+        r = rnd.randint(7, 15)
+        star(c, x, y, r, r * 0.28, 4, rgba(col, 230), ol=False)
+
+
 def draw_unit(name):
     trait, species, opts = UNITS[name]
     base, pattern = opts.get("bg") or BACKDROPS[trait]
+    seed = sum(ord(ch) for ch in name)
     c = Canvas()
-    background(c, base, pattern, seed=sum(ord(ch) for ch in name))
-    SPECIES[species](c, opts)
+    background(c, base, pattern, seed=seed)
+
+    # figure on its own layer so it can get a drop shadow and a rim light
+    fig = Canvas()
+    SPECIES[species](fig, opts)
+    alpha = fig.img.getchannel("A")
+
+    tier = TIERS.get(name, 0)
+    if tier in AURA:
+        c.glow(256, 250, 250 if tier == 5 else 215, AURA[tier], 0.55 if tier == 5 else 0.38)
+
+    shadow = Image.new("RGBA", (S, S), (0, 0, 0, 255))
+    shadow.putalpha(alpha.filter(ImageFilter.GaussianBlur(10)).point(lambda v: int(v * 0.55)))
+    c.img.alpha_composite(shadow, (8, 12))
+    c.img.alpha_composite(fig.img)
+
+    # light from the top left: brighten the upper-left, darken the lower-right, only where the figure is
+    light = Image.linear_gradient("L").rotate(45).resize((S, S))      # white at the top-left after rotation
+    hi = Image.new("RGBA", (S, S), (255, 255, 255, 255))
+    hi.putalpha(Image.composite(light, Image.new("L", (S, S), 0), alpha).point(lambda v: int(max(0, v - 150) * 0.55)))
+    lo = Image.new("RGBA", (S, S), (10, 10, 30, 255))
+    lo.putalpha(Image.composite(ImageOps.invert(light), Image.new("L", (S, S), 0), alpha).point(lambda v: int(max(0, v - 150) * 0.5)))
+    c.img.alpha_composite(hi)
+    c.img.alpha_composite(lo)
+
+    if tier == 5:
+        sparkles(c, 7, AURA[5], seed)
+    elif tier == 4:
+        sparkles(c, 3, AURA[4], seed)
+    c.refresh()
     finish(c)
     return c.img.resize((CELL, CELL), Image.LANCZOS)
 
@@ -1064,6 +1105,8 @@ def core_names():
     units = re.findall(r'\{ name = "([^"]+)",\s+atk = ', src)
     tokens = re.findall(r'kind = "summon", name = "([^"]+)"', src)
     heroes = re.findall(r'\{ name = "([^"]+)", power = ', src)
+    for n, t in re.findall(r'\{ name = "([^"]+)",\s+atk = \d+, hp = \d+, tier = (\d)', src):
+        TIERS[n] = int(t)
     return units, tokens, heroes
 
 
