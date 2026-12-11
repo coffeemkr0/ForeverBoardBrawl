@@ -28,7 +28,7 @@ In the window: click a shop unit to buy it, click a board unit to sell it, shift
 - 30 health, 7 board slots, 4 shop slots.
 - Same-trait synergy: 2 units of a trait get +1/+1, 4 get +2/+2.
 - Losing a round costs health equal to the round tier plus the enemy survivors.
-- Shop tier unlocks every 3 rounds, up to tier 4 at round 10. 30 units across 6 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin).
+- Shop tier unlocks every 3 rounds, up to tier 4 at round 10. 30 units across 7 traits (Murloc, Defias, Kobold, Gnoll, Construct, Beast, Goblin).
 - Triples: three plain copies of a unit merge into one golden unit (double base stats plus all buffs). You can buy a third copy even with a full board.
 - Keywords (hover a unit for details, tags show on the card as T, S, W, P, BC, DR):
   - **Taunt (T):** enemies must attack taunt units first.
