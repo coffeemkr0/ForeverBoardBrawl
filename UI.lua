@@ -1068,6 +1068,7 @@ local STOCK = {
   coin = { "LOOT_WINDOW_COIN_SOUND", 120 }, click = { "IG_CHARACTER_INFO_TAB", 841 },
   start = { "READY_CHECK", 8960 },
 }
+local STOCK_ONLY = { coin = true }   -- the built-in gold sound is nicer than ours
 local lastSfx = 0
 local function sfx(kind)
   if FBB_Save and FBB_Save.sound == false then return end
@@ -1076,7 +1077,7 @@ local function sfx(kind)
   local now = GetTime and GetTime() or 0
   if kind ~= "win" and kind ~= "lose" and now - lastSfx < 0.05 then return end
   lastSfx = now
-  if PlaySoundFile then
+  if not STOCK_ONLY[kind] and PlaySoundFile then
     local ok, willPlay = pcall(PlaySoundFile, SOUND_DIR .. kind .. ".ogg", "SFX")
     if ok and willPlay ~= false then return end
   end
@@ -1204,7 +1205,7 @@ local function showFrame(fr, prev)
       if uid == fr.defUid then defCard = arenaCard(row, i) end
     end
   end
-  if prev and atkCard and defCard and atkCard ~= defCard then
+  if prev and fr.phase ~= "result" and atkCard and defCard and atkCard ~= defCard then
     clearFx(atkCard)
     addFx(atkCard, "lunge", 0.6, (defCard.bx - atkCard.bx) * 0.5, (defCard.by - atkCard.by) * 0.55)
     atkCard:SetFrameLevel((atkCard.baseLevel or 1) + 6)
@@ -1220,7 +1221,21 @@ local function showFrame(fr, prev)
         if not (u and c.unit and u.uid == c.unit.uid) then clearFx(c) end
       end
       setCard(c, u, nil, false, true)
+      c.tag:Hide()
+      c.tagText:SetText("")
+      c:SetAlpha(fr.atkUid and 0.4 or 1)
       if u then
+        if u.uid == fr.atkUid then
+          c:SetAlpha(1)
+          c.tag:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+          c.tag:Show()
+          c.tagText:SetText("ATTACKER")
+        elseif u.uid == fr.defUid then
+          c:SetAlpha(1)
+          c.tag:SetVertexColor(C.danger[1], C.danger[2], C.danger[3], 1)
+          c.tag:Show()
+          c.tagText:SetText("TARGET")
+        end
         if prev and not before[u.uid] then
           addFx(c, "pop", 0.45)
           sfx("summon")
@@ -1253,6 +1268,18 @@ local function showFrame(fr, prev)
     end
   end
   arena.note:SetText(fr.note or "")
+  arena.note2:SetText(fr.note2 or "")
+  if fr.phase == "result" or fr.phase == "soc" or fr.note == "Battle begins" then
+    local line = fr.note or ""
+    if fr.note2 and fr.note2 ~= "" then line = line .. "  -  " .. fr.note2 end
+    if prev and fr.phase ~= nil then
+      table.insert(arena.hist, 1, line)
+      while #arena.hist > 4 do table.remove(arena.hist) end
+    end
+  end
+  for i = 1, 3 do
+    arena.histText[i]:SetText(arena.hist[i + 1] or "")
+  end
 end
 
 local function endBattle()
@@ -1272,6 +1299,16 @@ local function finishPlayback()
   local last = pb.frames[#pb.frames]
   showFrame(last, nil)
   arena.note:SetText("")
+  arena.note2:SetText("")
+  for i = 1, 3 do arena.histText[i]:SetText("") end
+  for _, row in ipairs({ "e", "p" }) do
+    for i = 1, FBB.MAX_BOARD do
+      local c = arenaCard(row, i)
+      c:SetAlpha(1)
+      c.tag:Hide()
+      c.tagText:SetText("")
+    end
+  end
   arena.resultT = 0
   arena.result:SetAlpha(0)
   sfx(r.winner == "player" and "win" or (r.winner == "enemy" and "lose" or "click"))
@@ -1303,6 +1340,9 @@ startBattle = function(result, lines)
   arena.enemyLabel:SetText(result.boss and ("BOSS  -  " .. result.boss) or "ENEMY WARBAND")
   arena.enemyLabel:SetTextColor(result.boss and 1 or C.muted[1], result.boss and 0.55 or C.muted[2], result.boss and 0.1 or C.muted[3])
   arena.bar:SetWidth(1)
+  arena.hist = {}
+  arena.note2:SetText("")
+  for i = 1, 3 do arena.histText[i]:SetText("") end
   for _, row in ipairs({ "e", "p" }) do
     for i = 1, FBB.MAX_BOARD do
       local c = arenaCard(row, i)
@@ -1342,6 +1382,16 @@ buildArena = function()
     arena.p[i] = newCard(root, x, -372, "board", function() end)
     arena.e[i].bx, arena.e[i].by = x, -26
     arena.p[i].bx, arena.p[i].by = x, -372
+    for _, cc in ipairs({ arena.e[i], arena.p[i] }) do
+      cc.tag = cc:CreateTexture(nil, "ARTWORK", nil, 3)
+      cc.tag:SetTexture(WHITE)
+      cc.tag:SetHeight(13)
+      cc.tag:SetPoint("TOPLEFT", cc, "TOPLEFT", 0, 0)
+      cc.tag:SetPoint("TOPRIGHT", cc, "TOPRIGHT", 0, 0)
+      cc.tag:Hide()
+      cc.tagText = Text(cc, "", 9, { 0.05, 0.05, 0.08 }, CARD_W, "CENTER")
+      cc.tagText:SetPoint("TOP", cc, "TOP", 0, -2)
+    end
     arena.e[i].baseLevel = arena.e[i]:GetFrameLevel()
     arena.p[i].baseLevel = arena.p[i]:GetFrameLevel()
   end
@@ -1361,8 +1411,19 @@ buildArena = function()
   mid:SetPoint("BOTTOMRIGHT", root, "TOPRIGHT", 0, -346)
   arena.sub = Text(root, "", 11, C.muted, 400, "CENTER")
   arena.sub:SetPoint("TOP", root, "TOP", 0, -160)
-  arena.note = Text(root, "", 16, C.text, 700, "CENTER")
-  arena.note:SetPoint("TOP", root, "TOP", 0, -186)
+  arena.note = Text(root, "", 15, C.text, 700, "CENTER")
+  arena.note:SetPoint("TOP", root, "TOP", 0, -176)
+  arena.note2 = Text(root, "", 12, C.gold, 700, "CENTER")
+  arena.note2:SetPoint("TOP", root, "TOP", 0, -198)
+  arena.hist = {}
+  arena.histText = {}
+  for i = 1, 3 do
+    local h = Text(root, "", 10, C.muted, 700, "CENTER")
+    h:SetPoint("TOP", root, "TOP", 0, -222 - (i - 1) * 13)
+    h:SetAlpha(1 - i * 0.22)
+    h:SetWordWrap(false)
+    arena.histText[i] = h
+  end
   arena.result = Text(root, "", 40, C.text, 600, "CENTER", "num")
   arena.result:SetPoint("TOP", root, "TOP", 0, -178)
   arena.result:Hide()

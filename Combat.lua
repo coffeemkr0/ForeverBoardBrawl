@@ -26,10 +26,21 @@ local function snap(side)
   return out
 end
 
-local function record(p, e, atkUid, defUid, note)
+local function record(p, e, atkUid, defUid, note, note2, phase)
   if frames and #frames < MAX_FRAMES then
-    frames[#frames + 1] = { p = snap(p), e = snap(e), atkUid = atkUid, defUid = defUid, note = note }
+    frames[#frames + 1] = { p = snap(p), e = snap(e), atkUid = atkUid, defUid = defUid,
+                            note = note, note2 = note2, phase = phase }
   end
+end
+
+-- Log lines added since index `from`, tidied into one line ("X dies.  Y is reborn ...").
+local function events(log, from)
+  local out = {}
+  for i = from + 1, #log do
+    local t = log[i]:gsub("^%s+", "")
+    out[#out + 1] = t
+  end
+  return table.concat(out, "   ")
 end
 
 -- Each side is { units = {...}, ptr = n } where ptr is the next unit to attack.
@@ -121,9 +132,11 @@ local function startOfCombat(p, e, log)
         local ti = math.random(1, #theirs.units)
         local target = theirs.units[ti]
         table.insert(log, u.name .. " opens fire: " .. u.soc.dmg .. " damage to " .. target.name)
+        local mark = #log
         takeDamage(target, u.soc.dmg, log, false)
         if target.hp <= 0 then handleDeath(theirs, ti, target, log) end
-        record(p, e, u.uid, target.uid, u.name .. " opens fire for " .. u.soc.dmg)
+        record(p, e, u.uid, target.uid, u.name .. " opens fire on " .. target.name .. " for " .. u.soc.dmg,
+               events(log, mark), "soc")
       end
     end
   end
@@ -172,8 +185,11 @@ function FBB.Fight(playerBoard, enemyBoard)
       local defender = def.units[defIdx]
 
       table.insert(log, attacker.name .. " (" .. attacker.atk .. ") hits " .. defender.name .. " (" .. defender.atk .. ")")
-      record(p, e, attacker.uid, defender.uid, attacker.name .. " attacks " .. defender.name)
       local aDmg, dDmg = attacker.atk, defender.atk
+      local who = (pTurn and "Your " or "Enemy ") .. attacker.name .. " (" .. aDmg .. "/" .. attacker.hp .. ")"
+      local vs = (pTurn and "enemy " or "your ") .. defender.name .. " (" .. dDmg .. "/" .. defender.hp .. ")"
+      record(p, e, attacker.uid, defender.uid, who .. " attacks " .. vs, nil, "attack")
+      local mark = #log
       takeDamage(defender, aDmg, log, attacker.poison)
       takeDamage(attacker, dDmg, log, defender.poison)
 
@@ -182,12 +198,10 @@ function FBB.Fight(playerBoard, enemyBoard)
       if not atkDied then atk.ptr = atkIdx + 1 end
 
       if defender.hp <= 0 then handleDeath(def, defIdx, defender, log) end
-      if atkDied then
-        handleDeath(atk, atkIdx, attacker, log)
-        record(p, e, nil, nil, nil)
-        break
-      end
-      record(p, e, nil, nil, nil)
+      if atkDied then handleDeath(atk, atkIdx, attacker, log) end
+      local head = attacker.name .. " deals " .. aDmg .. ", " .. defender.name .. " deals " .. dDmg .. " back"
+      record(p, e, attacker.uid, defender.uid, head, events(log, mark), "result")
+      if atkDied then break end
     end
 
     pTurn = not pTurn
