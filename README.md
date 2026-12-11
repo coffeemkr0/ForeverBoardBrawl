@@ -39,7 +39,7 @@ In the window: click a shop card to buy it. On your board, right-click sells, Sh
 
 Pressing **Fight!** plays the battle back on an arena: the two fighters are highlighted and tagged ATTACKER and TARGET while everything else dims, attackers lunge at their target, a caption says exactly what happened (damage dealt, deaths, shields, deathrattles) with a short history below, hit units shake and flash, numbers float up, fallen units fade away, summons pop in, sound effects play, and you can Skip or change the speed. `/fbb anim off` turns the replay off.
 
-## Rules (v0.8)
+## Rules
 
 - 30 health, 7 board slots, 4 shop slots.
 - Same-trait synergy: 2 units of a trait get +1/+1, 4 get +2/+2.
@@ -103,11 +103,10 @@ Buying and selling use the built-in gold sound. The effects (swing, hit, crit, s
 
 - Targets Interface `16001` (the same client as ActionWheels and ReactWheel). If the game still calls it out of date, run `/dump (select(4, GetBuildInfo()))` in game and set `## Interface:` in the `.toc` to that number.
 - The window uses plain textures instead of the backdrop API, and the code uses `#` instead of `table.getn`, to match the other addons.
-- The UI has not been tested in a live client yet.
 
 ## Ideas
 
-More keywords (reborn, start-of-combat), PvP between players via addon messages, saved high scores.
+More units and heroes, more distinct portraits within a family (Defias, goblins, murlocs), PvP between players via addon messages, a real sound pass in game.
 
 ## Development
 
